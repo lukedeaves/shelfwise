@@ -40,7 +40,7 @@ type WorkForMatch = { id: string; title: string; slug: string; year: number | nu
 function suggestForImport(title: string, year: number | null, works: WorkForMatch[]): Suggestion | null {
   const exact = works.find((w) => w.title.toLowerCase() === title.toLowerCase() && (w.year ?? null) === year);
   if (exact) return { workId: exact.id, title: exact.title, slug: exact.slug, editionId: null, editionName: null, score: 1 };
-  const s = suggestMatch(title, works.filter((w) => year === null || w.year === null || w.year === year));
+  const s = suggestMatch(title, works, (w) => year === null || w.year === null || w.year === year);
   return s ? { ...s, editionId: null, editionName: null } : null;
 }
 
@@ -55,6 +55,9 @@ export async function getInbox(status: "pending" | "ignored" = "pending", from?:
   const games_ = works.filter((w) => w.category.key === "video-game");
   const gameCat = categories.find((c) => c.key === "video-game");
   const catName = new Map(categories.map((c) => [c.id, c.singular || c.name]));
+  // One list per category, so each is indexed for matching once
+  const byCategory = new Map<string, WorkForMatch[]>();
+  for (const w of works) byCategory.set(w.categoryId, [...(byCategory.get(w.categoryId) ?? []), w]);
   const blank = { appId: null, minutes: 0, lastPlayedAt: null, missing: false, year: null, copies: 0, wishes: 0, source: null };
 
   const steam: InboxEntry[] = games.map((g) => ({
@@ -83,7 +86,7 @@ export async function getInbox(status: "pending" | "ignored" = "pending", from?:
       status: i.status as InboxEntry["status"],
       categoryId: i.categoryId,
       categoryName: catName.get(i.categoryId) ?? "",
-      suggestion: suggestForImport(i.title, i.year, works.filter((w) => w.categoryId === i.categoryId)),
+      suggestion: suggestForImport(i.title, i.year, byCategory.get(i.categoryId) ?? []),
       year: i.year,
       copies: rows.filter((r) => r.copy).length,
       wishes: rows.filter((r) => r.want).length,

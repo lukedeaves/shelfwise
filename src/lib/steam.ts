@@ -128,9 +128,18 @@ export function normaliseTitle(s: string): string {
     .trim();
 }
 
+// Titles are compared many times over (every Inbox entry against every item), so their word sets are kept
+const wordCache = new Map<string, Set<string>>();
 function wordSet(s: string, stripEditionWords: boolean): Set<string> {
-  const base = normaliseTitle(s);
-  return new Set((stripEditionWords ? base.replace(EDITION_WORDS, " ") : base).split(/\s+/).filter((w) => w.length > 1 || /\d/.test(w)));
+  const key = `${stripEditionWords ? 1 : 0}${s}`;
+  let set = wordCache.get(key);
+  if (!set) {
+    const base = normaliseTitle(s);
+    set = new Set((stripEditionWords ? base.replace(EDITION_WORDS, " ") : base).split(/\s+/).filter((w) => w.length > 1 || /\d/.test(w)));
+    if (wordCache.size > 50_000) wordCache.clear();
+    wordCache.set(key, set);
+  }
+  return set;
 }
 
 function dice(a: Set<string>, b: Set<string>): number {
@@ -146,7 +155,7 @@ function dice(a: Set<string>, b: Set<string>): number {
  * "Rome Remastered" prefers the Remastered item over the original.
  */
 export function titleSimilarity(a: string, b: string): number {
-  if (normaliseTitle(a) === normaliseTitle(b)) return 1;
+  if (a === b || normaliseTitle(a) === normaliseTitle(b)) return 1;
   const full = dice(wordSet(a, false), wordSet(b, false));
   const core = dice(wordSet(a, true), wordSet(b, true));
   return Math.max(full, core * 0.95);
@@ -161,10 +170,36 @@ export interface Suggestion {
   score: number;
 }
 
-/** Best existing video game (and edition) for a Steam title, if one is close enough. */
-export function suggestMatch(name: string, works: { id: string; title: string; slug: string; editions: { id: string; name: string; isDefault: boolean }[] }[]): Suggestion | null {
+type Matchable = { id: string; title: string; slug: string; editions: { id: string; name: string; isDefault: boolean }[] };
+
+/** Works by the words in their titles (and edition names), built once per list of works. */
+const indexes = new WeakMap<object, Map<string, Set<Matchable>>>();
+function candidates<T extends Matchable>(name: string, works: T[]): T[] {
+  let index = indexes.get(works);
+  if (!index) {
+    index = new Map();
+    for (const w of works) {
+      const words = new Set([...wordSet(w.title, false), ...w.editions.flatMap((e) => [...wordSet(e.name, false)])]);
+      for (const word of words) {
+        if (!index.has(word)) index.set(word, new Set());
+        index.get(word)!.add(w);
+      }
+    }
+    indexes.set(works, index);
+  }
+  const found = new Set<Matchable>();
+  for (const word of wordSet(name, false)) for (const w of index.get(word) ?? []) found.add(w);
+  return works.filter((w) => found.has(w));
+}
+
+/**
+ * Best existing video game (and edition) for a Steam title, if one is close enough.
+ * Similarity is by shared words, so only works sharing a word with the title are scored.
+ */
+export function suggestMatch<T extends Matchable>(name: string, works: T[], accept?: (w: T) => boolean): Suggestion | null {
   let best: Suggestion | null = null;
-  for (const w of works) {
+  for (const w of candidates(name, works)) {
+    if (accept && !accept(w)) continue;
     let score = titleSimilarity(name, w.title);
     let edition: { id: string; name: string } | null = null;
     for (const e of w.editions) {
