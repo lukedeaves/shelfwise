@@ -70,17 +70,24 @@ export function BulkActions({ suggested, unsuggested, from }: { suggested: numbe
     setBusy(action);
     setError(null);
     let done = 0;
+    const skip: string[] = [];
+    const problems: string[] = [];
     for (;;) {
-      const res = await fetch("/api/inbox/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, from }) });
+      const res = await fetch("/api/inbox/bulk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, from, skip }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error ?? "Something went wrong");
         break;
       }
       done += data.done;
+      for (const f of data.failed ?? []) {
+        skip.push(f.key);
+        problems.push(`${f.title}: ${f.error}`);
+      }
       setProgress(`${done} of ${total}`);
-      if (data.remaining <= 0 || data.done === 0) break;
+      if (data.remaining <= 0 || (data.done === 0 && !(data.failed ?? []).length)) break;
     }
+    if (problems.length) setError(`${problems.length} couldn't be done and ${problems.length === 1 ? "is" : "are"} still in the Inbox. ${problems.slice(0, 3).join("; ")}${problems.length > 3 ? "…" : ""}`);
     setBusy(null);
     setProgress("");
     router.refresh();
@@ -153,12 +160,12 @@ export function InboxRow({ entry }: { entry: InboxEntry }) {
         {s && entry.status === "pending" && (
           <p className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent-soft px-2 py-0.5 text-xs">
             <Sparkles className="h-3 w-3 shrink-0 text-accent" />
-            <span className="text-fg-2">Looks like</span>
+            <span className="shrink-0 whitespace-nowrap text-fg-2">Looks like</span>
             <Link href={`/items/${s.slug}`} className="truncate font-medium text-accent hover:underline">
               {s.title}
               {s.editionName && ` (${s.editionName})`}
             </Link>
-            {s.score < 1 && <Tag>{Math.round(s.score * 100)}% alike</Tag>}
+            {s.score < 1 && <Tag className="shrink-0 whitespace-nowrap">{Math.round(s.score * 100)}% alike</Tag>}
           </p>
         )}
         {error && <p className="mt-1 text-xs text-bad">{error}</p>}

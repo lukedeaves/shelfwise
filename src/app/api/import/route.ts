@@ -45,18 +45,29 @@ export async function POST(req: NextRequest) {
 
   // Importing the same file twice doesn't fill the Inbox with duplicates
   const source = typeof body.fileName === "string" && body.fileName.trim() ? body.fileName.trim().slice(0, 200) : "Import";
-  const waiting = await prisma.inboxItem.findMany({ where: { categoryId: cat.id }, select: { title: true, year: true, rows: true } });
-  const seen = new Set(waiting.map((w) => `${w.title}|${w.year ?? ""}|${w.rows}`));
+  // Compared without row numbers, so adding a line to the file doesn't make everything look new.
+  // Entries already accepted are kept (as done) for this check.
+  const content = (json: string) => {
+    try {
+      return JSON.stringify((JSON.parse(json) as Record<string, unknown>[]).map((r) => ({ ...r, row: undefined })));
+    } catch {
+      return json;
+    }
+  };
+  const before = await prisma.inboxItem.findMany({ where: { categoryId: cat.id }, select: { title: true, year: true, rows: true } });
+  const seen = new Set(before.map((w) => `${w.title}|${w.year ?? ""}|${content(w.rows)}`));
   let queued = 0;
   let duplicates = 0;
   for (const g of groups) {
     const title = String(g[0].work.title);
     const year = (g[0].work.year as number | null) ?? null;
     const json = JSON.stringify(g);
-    if (seen.has(`${title}|${year ?? ""}|${json}`)) {
+    const key = `${title}|${year ?? ""}|${content(json)}`;
+    if (seen.has(key)) {
       duplicates++;
       continue;
     }
+    seen.add(key);
     await prisma.inboxItem.create({ data: { categoryId: cat.id, title, year, rows: json, source } });
     queued++;
   }

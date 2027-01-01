@@ -1,3 +1,4 @@
+import { weeklyStreaks } from "home-design";
 import { Activity, CalendarDays, CheckCircle2, Clock, Flame } from "lucide-react";
 import { getOpenLoans, getRecentActivity } from "@/lib/collection";
 import { getCategories } from "@/lib/categories";
@@ -21,15 +22,8 @@ export default async function ActivityPage() {
   const finishedThisYear = new Set(list.filter((e) => e.completed && new Date(e.date).getFullYear() === now.getFullYear()).map((e) => e.work.id)).size;
   const monthMinutes = thisMonth.reduce((s, e) => s + (e.minutes ?? 0), 0);
 
-  // Days in a row with something logged, counting back from today (or yesterday)
-  const days = new Set(list.map((e) => new Date(e.date).toDateString()));
-  let streak = 0;
-  const cursor = new Date();
-  if (!days.has(cursor.toDateString())) cursor.setDate(cursor.getDate() - 1);
-  while (days.has(cursor.toDateString())) {
-    streak++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
+  // Weeks in a row with something logged (weeks start on Sunday), counted the same way as Stats
+  const streak = weeklyStreaks(list.map((e) => ({ date: e.date }))).current;
 
   return (
     <div>
@@ -39,7 +33,7 @@ export default async function ActivityPage() {
         <Stat icon={CalendarDays} label="This month" value={thisMonth.length} hint={thisMonth.length === 1 ? "entry" : "entries"} />
         <Stat icon={Clock} label="Time this month" value={formatHours(monthMinutes / 60)} />
         <Stat icon={CheckCircle2} label={`Finished in ${now.getFullYear()}`} value={finishedThisYear} />
-        <Stat icon={Flame} label="Streak" value={`${streak} day${streak === 1 ? "" : "s"}`} />
+        <Stat icon={Flame} label="Weeks in a row" value={streak} hint="with something logged" />
       </div>
       {loans.length > 0 && (
         <section className="mb-10">

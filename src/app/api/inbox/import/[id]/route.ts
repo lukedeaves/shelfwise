@@ -25,7 +25,7 @@ export const POST = handle(async (req: NextRequest, { params }: { params: Promis
     }
     if (action === "ignore" || action === "restore") {
       const found = await prisma.inboxItem.findUnique({ where: { id } });
-      if (!found) return bad("It's no longer in the Inbox", 404);
+      if (!found || found.status === "done") return bad("It's no longer in the Inbox", 404);
       await prisma.inboxItem.update({ where: { id }, data: { status: action === "ignore" ? "ignored" : "pending" } });
       return NextResponse.json({ ok: true });
     }
@@ -42,6 +42,7 @@ export const DELETE = handle(async (_req: NextRequest, { params }: { params: Pro
   if (denied) return denied;
   const { id } = await params;
   const prisma = await db();
-  await prisma.inboxItem.deleteMany({ where: { id } });
+  const { count } = await prisma.inboxItem.deleteMany({ where: { id, status: "ignored" } });
+  if (!count) return bad("Only ignored entries can be removed", 404);
   return NextResponse.json({ ok: true });
 });

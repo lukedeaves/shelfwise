@@ -43,7 +43,9 @@ export function num(v: unknown, { min, max }: { min?: number; max?: number } = {
 
 export function date(v: unknown): Date | null {
   if (v === undefined || v === null || v === "") return null;
-  const d = new Date(String(v));
+  // A bare date (from a date box) means that day here, not midnight UTC
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(String(v));
   if (Number.isNaN(d.getTime())) throw new InputError("Expected a date");
   return d;
 }

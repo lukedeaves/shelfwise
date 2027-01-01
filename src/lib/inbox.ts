@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { getCategory } from "@/lib/categories";
 import { applyImportRows, type ImportRow } from "@/lib/import-rows";
 import { createFromSteam, matchSteamGame, suggestMatch, type Suggestion } from "@/lib/steam";
@@ -18,6 +19,7 @@ export interface InboxEntry {
   id: string;
   title: string;
   status: "pending" | "ignored";
+  categoryId: string | null;
   categoryName: string;
   suggestion: Suggestion | null;
   // Steam
@@ -42,11 +44,11 @@ function suggestForImport(title: string, year: number | null, works: WorkForMatc
   return s ? { ...s, editionId: null, editionName: null } : null;
 }
 
-export async function getInbox(status: "pending" | "ignored" = "pending"): Promise<InboxEntry[]> {
+export async function getInbox(status: "pending" | "ignored" = "pending", from?: InboxSource): Promise<InboxEntry[]> {
   const prisma = await db();
   const [games, imports, works, categories] = await Promise.all([
-    prisma.steamGame.findMany({ where: { status }, orderBy: [{ minutes: "desc" }, { name: "asc" }] }),
-    prisma.inboxItem.findMany({ where: { status }, orderBy: [{ title: "asc" }] }),
+    from === "import" ? [] : prisma.steamGame.findMany({ where: { status }, orderBy: [{ minutes: "desc" }, { name: "asc" }] }),
+    from === "steam" ? [] : prisma.inboxItem.findMany({ where: { status }, orderBy: [{ title: "asc" }] }),
     prisma.work.findMany({ select: { id: true, title: true, slug: true, year: true, categoryId: true, category: { select: { key: true } }, editions: { select: { id: true, name: true, isDefault: true } } } }),
     prisma.category.findMany({ select: { id: true, name: true, singular: true, key: true } }),
   ]);
@@ -62,6 +64,7 @@ export async function getInbox(status: "pending" | "ignored" = "pending"): Promi
     id: String(g.appId),
     title: g.name,
     status: g.status as InboxEntry["status"],
+    categoryId: gameCat?.id ?? null,
     categoryName: gameCat ? (gameCat.singular || gameCat.name) : "Video game",
     suggestion: suggestMatch(g.name, games_),
     appId: g.appId,
@@ -70,7 +73,7 @@ export async function getInbox(status: "pending" | "ignored" = "pending"): Promi
     missing: g.missing,
   }));
   const imported: InboxEntry[] = imports.map((i) => {
-    const rows = JSON.parse(i.rows) as ImportRow[];
+    const rows = readRows(i.rows);
     return {
       ...blank,
       key: `import:${i.id}`,
@@ -78,6 +81,7 @@ export async function getInbox(status: "pending" | "ignored" = "pending"): Promi
       id: i.id,
       title: i.title,
       status: i.status as InboxEntry["status"],
+      categoryId: i.categoryId,
       categoryName: catName.get(i.categoryId) ?? "",
       suggestion: suggestForImport(i.title, i.year, works.filter((w) => w.categoryId === i.categoryId)),
       year: i.year,
@@ -97,32 +101,45 @@ export async function inboxCount(): Promise<number> {
 
 export class InboxError extends Error {}
 
-/** Match an imported title to an existing item: its copies and wishes are added there. */
-export async function matchImport(id: string, workId: string) {
-  const prisma = await db();
-  const item = await prisma.inboxItem.findUnique({ where: { id } });
-  if (!item) throw new InboxError("It's no longer in the Inbox");
-  const work = await prisma.work.findUnique({ where: { id: workId } });
-  if (!work) throw new InboxError("That item no longer exists");
-  if (work.categoryId !== item.categoryId) throw new InboxError("Choose an item in the same category");
-  const cat = await getCategory(item.categoryId);
-  if (!cat) throw new InboxError("Its category no longer exists");
-  const res = await applyImportRows(prisma, cat, JSON.parse(item.rows), workId);
-  await prisma.inboxItem.delete({ where: { id } });
-  return res;
+/** Stored rows, or none if they can't be read (so one bad entry can't break the page). */
+function readRows(json: string): ImportRow[] {
+  try {
+    const rows = JSON.parse(json);
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    return [];
+  }
 }
 
-/** Add an imported title to the collection as a new item. */
-export async function createFromImport(id: string) {
+/**
+ * Save an imported title: onto an existing item (workId), or as a new one.
+ * All or nothing, in one transaction that first claims the entry (pending →
+ * done), so a failure leaves nothing half-saved and two tabs can't both apply it.
+ * Done entries are kept so importing the same file again adds nothing.
+ */
+async function applyImport(id: string, workId: string | null) {
   const prisma = await db();
   const item = await prisma.inboxItem.findUnique({ where: { id } });
-  if (!item) throw new InboxError("It's no longer in the Inbox");
+  if (!item || item.status === "done") throw new InboxError("It's no longer in the Inbox");
   const cat = await getCategory(item.categoryId);
   if (!cat) throw new InboxError("Its category no longer exists");
-  const res = await applyImportRows(prisma, cat, JSON.parse(item.rows), null);
-  await prisma.inboxItem.delete({ where: { id } });
-  return res;
+  if (workId) {
+    const work = await prisma.work.findUnique({ where: { id: workId }, select: { categoryId: true } });
+    if (!work) throw new InboxError("That item no longer exists");
+    if (work.categoryId !== item.categoryId) throw new InboxError("Choose an item in the same category");
+  }
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.inboxItem.updateMany({ where: { id, status: { not: "done" } }, data: { status: "done" } });
+    if (claimed.count !== 1) throw new InboxError("It's no longer in the Inbox");
+    return applyImportRows(tx as unknown as PrismaClient, cat, readRows(item.rows), workId);
+  });
 }
+
+/** Match an imported title to an existing item: its copies and wishes are added there. */
+export const matchImport = (id: string, workId: string) => applyImport(id, workId);
+
+/** Add an imported title to the collection as a new item. */
+export const createFromImport = (id: string) => applyImport(id, null);
 
 /** Accept a suggestion or add as new, whichever source the entry came from. */
 export async function resolveEntry(entry: InboxEntry, action: "accept" | "create") {
@@ -130,7 +147,11 @@ export async function resolveEntry(entry: InboxEntry, action: "accept" | "create
     if (action === "accept" && entry.suggestion) await matchSteamGame(entry.appId!, entry.suggestion.workId, entry.suggestion.editionId);
     else await createFromSteam(entry.appId!);
   } else {
-    if (action === "accept" && entry.suggestion) await matchImport(entry.id, entry.suggestion.workId);
+    if (action === "accept" && entry.suggestion) return void (await matchImport(entry.id, entry.suggestion.workId));
+    // Something with the same title and year may have been added a moment ago (another file, or this batch)
+    const prisma = await db();
+    const same = entry.categoryId ? await prisma.work.findFirst({ where: { categoryId: entry.categoryId, title: entry.title, year: entry.year }, select: { id: true } }) : null;
+    if (same) await matchImport(entry.id, same.id);
     else await createFromImport(entry.id);
   }
 }

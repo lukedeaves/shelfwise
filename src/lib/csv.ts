@@ -128,11 +128,17 @@ export function splitList(s: string): string[] {
 /** YYYY-MM-DD, DD/MM/YYYY or a bare year. */
 export function csvDate(s: string, label: string): string {
   const t = s.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  let iso: string | null = null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) iso = t;
   const m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
-  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  if (/^\d{4}$/.test(t)) return `${t}-01-01`;
-  throw `${label}: use a date like 2024-03-31 or 31/03/2024`;
+  if (m) iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  if (/^\d{4}$/.test(t)) iso = `${t}-01-01`;
+  if (!iso) throw `${label}: use a date like 2024-03-31 or 31/03/2024`;
+  // A date that doesn't exist (31/02/2024, 2024-13-45) is refused rather than dropped
+  const [y, mo, d] = iso.split("-").map(Number);
+  const check = new Date(y, mo - 1, d);
+  if (check.getFullYear() !== y || check.getMonth() !== mo - 1 || check.getDate() !== d) throw `${label}: ${t} isn't a real date`;
+  return iso;
 }
 
 export function statusFromCsv(s: string): string | null {

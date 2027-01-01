@@ -34,6 +34,9 @@ export const POST = handle(async (req: NextRequest) => {
   const relType = relation ? oneOf(relation.type, RELATION_TYPES.map((r) => r.value)) : null;
   const relTo = relation ? str(relation.toId, 50) : null;
   if (relation && (!relType || !relTo)) throw new InputError("Choose how it's related");
+  // "I've watched it": checked now, so a bad date or place saves nothing
+  const seenBody = body.seen && typeof body.seen === "object" ? (body.seen as Record<string, unknown>) : null;
+  const seenLog = seenBody && cat.hasActivity ? { date: date(seenBody.date) ?? new Date(), place: oneOf(seenBody.place, PLACES.map((p) => p.value)), completed: seenBody.completed === true } : null;
 
   const work = await prisma.work.create({
     data: {
@@ -71,14 +74,10 @@ export const POST = handle(async (req: NextRequest) => {
   if (relType && relTo && (await prisma.work.findUnique({ where: { id: relTo } }))) {
     await prisma.workRelation.create({ data: { fromId: work.id, toId: relTo, type: relType } });
   }
-  const seen = body.seen && typeof body.seen === "object" ? (body.seen as Record<string, unknown>) : null;
-  if (seen && cat.hasActivity) {
-    const completed = seen.completed === true;
-    await prisma.activity.create({
-      data: { workId: work.id, date: date(seen.date) ?? new Date(), place: oneOf(seen.place, PLACES.map((p) => p.value)), completed },
-    });
+  if (seenLog) {
+    await prisma.activity.create({ data: { workId: work.id, ...seenLog } });
     if (cat.hasStatus && !(data as { status?: string | null }).status) {
-      await prisma.work.update({ where: { id: work.id }, data: { status: completed ? "finished" : "playing" } });
+      await prisma.work.update({ where: { id: work.id }, data: { status: seenLog.completed ? "finished" : "playing" } });
     }
   }
   if (cpData && body.fulfilWishlist !== false) {

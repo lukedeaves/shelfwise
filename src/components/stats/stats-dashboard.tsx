@@ -67,9 +67,9 @@ export function StatsDashboard({ s }: { s: ShelfStats }) {
   const hasActivity = s.activity.some((m) => m.count > 0) || s.daily.some((d) => d.count > 0);
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-4">
-        <HeroStat icon={Package} label="Owned" value={s.owned} spark={s.added.slice(-12).map((m) => m.count)} sub={`${s.copies.toLocaleString("en-GB")} copies · sparkline: copies added a month`} href="/?own=owned" />
-        <HeroStat icon={TrendingUp} tone="good" label={`Activity in ${s.year}`} value={s.sessionsThisYear} spark={s.activity.slice(-12).map((m) => m.count)} sub={`${s.itemsThisYear} different things`} href="/activity" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <HeroStat icon={Package} label="Owned" value={s.owned} spark={s.added.slice(-12).map((m) => m.count)} sub={`${s.copies.toLocaleString("en-GB")} cop${s.copies === 1 ? "y" : "ies"}`} href="/?own=owned" />
+        <HeroStat icon={TrendingUp} tone="good" label={`Activity in ${s.year}`} value={s.sessionsThisYear} spark={s.activity.slice(-12).map((m) => m.count)} sub={`${s.itemsThisYear} different thing${s.itemsThisYear === 1 ? "" : "s"}`} href="/activity" />
         <HeroStat icon={CheckCircle2} tone="info" label="Finished" value={s.finished} sub={`${s.finishedThisYear} in ${s.year}`} href="/?status=finished&own=everything" />
         <HeroStat icon={Clock} tone="warn" label="Time logged" value={formatHours(s.hours)} sub="from your log and Steam" />
       </div>
