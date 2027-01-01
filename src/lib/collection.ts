@@ -52,7 +52,10 @@ const copyInclude = {
   platform: true,
   storefront: true,
   location: true,
-  loans: { where: { returnedOn: null }, take: 1 },
+  // No `take` or `orderBy` here: Prisma can't split a nested list query that has either
+  // into chunks, so past about 1,000 copies it goes over SQLite's 999-parameter limit.
+  // A copy has at most one loan that hasn't been returned anyway.
+  loans: { where: { returnedOn: null } },
 } as const;
 
 type CopyRow = {

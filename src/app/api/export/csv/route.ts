@@ -34,7 +34,9 @@ export async function GET(req: NextRequest) {
     const works = await prisma.work.findMany({
       where: { categoryId: cat.id },
       include: {
-        editions: { include: { copies: { include: { storefront: true, platform: true, format: true, location: true } } }, orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }] },
+        // Editions are sorted below, not here: a nested orderBy stops Prisma splitting the
+        // query into chunks, which fails past SQLite's 999-parameter limit.
+        editions: { include: { copies: { include: { storefront: true, platform: true, format: true, location: true } } } },
         wishlist: { where: { fulfilledAt: null } },
       },
       orderBy: { sortTitle: "asc" },
@@ -43,7 +45,8 @@ export async function GET(req: NextRequest) {
       const wa = parseAttributes(w.attributes);
       const base = [w.title, w.year ?? "", w.description ?? "", ...(cat.hasStatus ? [w.status ? statusLabel(w.status) : ""] : []), w.rating ?? "", w.favourite ? "yes" : "", w.notes ?? "", ...cols.work.map((f) => csvValue(f, wa[f.key], currency))];
       type Line = { e: (typeof w.editions)[number]; c: (typeof w.editions)[number]["copies"][number] | null };
-      const lines: Line[] = w.editions.flatMap((e): Line[] => (e.copies.length ? e.copies.map((c) => ({ e, c })) : [{ e, c: null }]));
+      const editions = [...w.editions].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.createdAt.getTime() - b.createdAt.getTime());
+      const lines: Line[] = editions.flatMap((e): Line[] => (e.copies.length ? e.copies.map((c) => ({ e, c })) : [{ e, c: null }]));
       const shown = lines.filter((l) => l.c || !l.e.isDefault || lines.length === 1);
       for (const { e, c } of shown) {
         const ea = parseAttributes(e.attributes);

@@ -14,6 +14,8 @@ import { categoryStyle } from "@/lib/palette";
 import type { CategoryInfo } from "@/lib/types";
 import { cn, formatHours, pluralise, relativeDay } from "@/lib/utils";
 
+const PAGE_SIZE = 200;
+
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
   const query = parseQuery(sp);
@@ -23,6 +25,10 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const results = applyQuery(works, query, categories, lists);
   const cat = categories.find((c) => c.slug === query.cat);
   const catById = new Map(categories.map((c) => [c.id, c]));
+  // Drawn a page at a time: a Steam library can run to thousands of items, and drawing
+  // them all makes the page many megabytes. Changing a filter starts again from the top.
+  const limit = Math.max(PAGE_SIZE, Math.floor(Number(Array.isArray(sp.show) ? sp.show[0] : sp.show) || 0));
+  const page = results.slice(0, limit);
 
   const ownedCount = visible.filter(isOwned).length;
   // What the library shows before any filter: owned and wanted (seen-only things are one choice away)
@@ -117,15 +123,31 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
               Try a different search or fewer filters.
             </EmptyState>
           ) : query.view === "table" ? (
-            <WorkTable works={results} catById={catById} />
+            <WorkTable works={page} catById={catById} />
           ) : query.view === "list" ? (
-            <CopyTable works={results} catById={catById} />
+            <CopyTable works={page} catById={catById} />
           ) : (
             <CoverGrid>
-              {results.map((w) => (
+              {page.map((w) => (
                 <CoverTile key={w.id} work={w} category={catById.get(w.categoryId)} showCategory={!cat} />
               ))}
             </CoverGrid>
+          )}
+
+          {results.length > page.length && (
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-sm">
+              <span className="tabular text-fg-3">
+                Showing {page.length.toLocaleString("en-GB")} of {results.length.toLocaleString("en-GB")}
+              </span>
+              <LinkButton href={libraryHref(query, { show: String(limit + PAGE_SIZE) })} scroll={false}>
+                Show {Math.min(PAGE_SIZE, results.length - page.length).toLocaleString("en-GB")} more
+              </LinkButton>
+              {results.length - page.length > PAGE_SIZE && (
+                <LinkButton href={libraryHref(query, { show: String(results.length) })} scroll={false} variant="ghost">
+                  Show all
+                </LinkButton>
+              )}
+            </div>
           )}
         </>
       )}
