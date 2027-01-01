@@ -24,6 +24,7 @@ On top of that:
 - **Progress and activity.** Not started / in progress / finished / abandoned, a dated log of each time you played, watched, read or listened, and hours played (from the log and from Steam). Each entry can say where: one of your copies, or the cinema, streaming, TV, a library, borrowed, at a friend's.
 - **Seen, not owned.** Watched something at the cinema, or read a library book? Add it with "I've watched it" (or read, played, listened to): it's logged straight away with the date and where. The Library shows what you own or want by default; choose **Seen, not owned** to see these, and Stats counts them separately. If you buy it later, add a copy and its history comes with it.
 - **Loans.** Who has what, since when, and when it's due back.
+- **Weeks your way.** Settings → General sets the day weeks start on (Sunday unless you change it) for the stats heatmap, the day-of-week chart and weeks in a row.
 - **Your own categories and fields.** Settings → Categories. Fields can be text, numbers, dates, money, yes/no, pick-lists or tags, recorded per item, per edition or per copy. Renaming a field or an option never loses data; deleting a field archives it and its values come back if you restore it.
 
 ## Installing on a Raspberry Pi

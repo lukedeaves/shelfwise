@@ -1,4 +1,5 @@
 import { weeklyStreaks } from "home-design";
+import { getWeekStart } from "@/lib/preferences";
 import { Activity, CalendarDays, CheckCircle2, Clock, Flame } from "lucide-react";
 import { getOpenLoans, getRecentActivity } from "@/lib/collection";
 import { getCategories } from "@/lib/categories";
@@ -11,7 +12,7 @@ import { formatHours } from "@/lib/utils";
 export const metadata = { title: "Activity" };
 
 export default async function ActivityPage() {
-  const [entries, loans, categories, editor] = await Promise.all([getRecentActivity(), getOpenLoans(), getCategories(), isEditor()]);
+  const [entries, loans, categories, editor, weekStartsOn] = await Promise.all([getRecentActivity(), getOpenLoans(), getCategories(), isEditor(), getWeekStart()]);
   const visible = new Set(categories.map((c) => c.id));
   const list = entries.filter((e) => visible.has(e.work.categoryId));
   const now = new Date();
@@ -22,8 +23,8 @@ export default async function ActivityPage() {
   const finishedThisYear = new Set(list.filter((e) => e.completed && new Date(e.date).getFullYear() === now.getFullYear()).map((e) => e.work.id)).size;
   const monthMinutes = thisMonth.reduce((s, e) => s + (e.minutes ?? 0), 0);
 
-  // Weeks in a row with something logged (weeks start on Sunday), counted the same way as Stats
-  const streak = weeklyStreaks(list.map((e) => ({ date: e.date }))).current;
+  // Weeks in a row with something logged, counted the same way as Stats (weeks start as set in Settings → General)
+  const streak = weeklyStreaks(list.map((e) => ({ date: e.date })), new Date(), weekStartsOn).current;
 
   return (
     <div>

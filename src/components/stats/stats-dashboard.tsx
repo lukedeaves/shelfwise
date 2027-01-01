@@ -32,6 +32,7 @@ type CatCount = { name: string; slug: string; color: string; count: number };
 export interface ShelfStats {
   year: number;
   editor: boolean;
+  weekStartsOn: number;
   owned: number;
   copies: number;
   wishlist: number;
@@ -110,7 +111,7 @@ export function StatsDashboard({ s }: { s: ShelfStats }) {
       </div>
 
       <Panel icon={CalendarDays} title="Activity over the last year">
-        {hasActivity ? <Heatmap data={s.daily} unit={SESSIONS} /> : <EmptyHint>Your calendar fills in as you log what you play, watch, read and listen to.</EmptyHint>}
+        {hasActivity ? <Heatmap data={s.daily} unit={SESSIONS} weekStartsOn={s.weekStartsOn} /> : <EmptyHint>Your calendar fills in as you log what you play, watch, read and listen to.</EmptyHint>}
       </Panel>
 
       <div className="grid gap-6 lg:grid-cols-2">

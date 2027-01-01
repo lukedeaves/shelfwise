@@ -9,12 +9,13 @@ import { EmptyState, PageTitle } from "@/components/ui";
 import { ActivityNav } from "@/components/activity/activity-nav";
 import { StatsDashboard, type ShelfStats } from "@/components/stats/stats-dashboard";
 import { formatMoney } from "@/lib/fields";
+import { getWeekStart } from "@/lib/preferences";
 
 export const metadata = { title: "Stats" };
 
 export default async function StatsPage() {
   const editor = await isEditor();
-  const [works, categories, wishlist, recent] = await Promise.all([getLibrary({ includePrivate: editor }), getCategories(), getWishlist(), getRecentActivity(40)]);
+  const [works, categories, wishlist, recent, weekStartsOn] = await Promise.all([getLibrary({ includePrivate: editor }), getCategories(), getWishlist(), getRecentActivity(40), getWeekStart()]);
   const visible = new Set(categories.map((c) => c.id));
   const all = works.filter((w) => visible.has(w.categoryId));
   if (all.length === 0) {
@@ -68,12 +69,13 @@ export default async function StatsPage() {
     sessionsThisYear: thisYear.length,
     itemsThisYear: new Set(thisYear.map((a) => a.workId)).size,
     addedThisYear: mine.filter((c) => gotOn(c) >= yearStart).length,
-    streak: weeklyStreaks(acts.map((a) => ({ date: a.date })), now),
+    weekStartsOn,
+    streak: weeklyStreaks(acts.map((a) => ({ date: a.date })), now, weekStartsOn),
     spent: editor && priced.length ? formatMoney(priced.reduce((s, c) => s + (c.price ?? 0), 0), currency) : null,
     activity: monthlySeries(acts.map((a) => ({ date: a.date, weight: a.minutes ?? 0 })), 24, now),
     added: monthlySeries(mine.map((c) => ({ date: gotOn(c) })), 24, now),
-    daily: dailySeries(acts.map((a) => ({ date: a.date })), now),
-    weekdays: dayOfWeek(acts.map((a) => ({ date: a.date }))),
+    daily: dailySeries(acts.map((a) => ({ date: a.date })), now, weekStartsOn),
+    weekdays: dayOfWeek(acts.map((a) => ({ date: a.date })), weekStartsOn),
     byCategory: categories
       .map((c) => ({ ...catInfo(c.id), count: owned.filter((w) => w.categoryId === c.id).length }))
       .filter((x) => x.count > 0)
