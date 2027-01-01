@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Library, PackageOpen, Plus } from "lucide-react";
 import { getLibrary, type LibraryWork } from "@/lib/collection";
 import { getCategories, getLists } from "@/lib/categories";
-import { applyQuery, isOwned, libraryHref, parseQuery, type SearchParams } from "@/lib/library-filter";
+import { applyQuery, isOwned, libraryHref, matchesOwnership, parseQuery, type SearchParams } from "@/lib/library-filter";
 import { CoverGrid, CoverTile, ownershipMarks } from "@/components/covers/cover-tile";
 import { Cover } from "@/components/covers/cover";
 import { LibraryFilters } from "@/components/library/library-filters";
@@ -25,10 +25,14 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const catById = new Map(categories.map((c) => [c.id, c]));
 
   const ownedCount = visible.filter(isOwned).length;
+  // What the library shows before any filter: owned and wanted (seen-only things are one choice away)
+  const inScope = visible.filter((w) => matchesOwnership(w, query.own));
+  const seenCount = visible.filter((w) => matchesOwnership(w, "seen")).length;
   const copyCount = visible.reduce((s, w) => s + w.copies.length, 0);
   const unfiltered =
     !query.q && !query.status && query.own === "all" && !query.platform && !query.storefront && !query.format && !query.location && !query.loan && !query.fav && !Object.keys(query.fields).length;
-  const inProgress = unfiltered && query.view === "grid" ? results.filter((w) => w.status === "playing").slice(0, 12) : [];
+  // On the go includes things you don't own (a library book, a film series at the cinema)
+  const inProgress = unfiltered && query.view === "grid" ? applyQuery(works, { ...query, own: "everything" }, categories, lists).filter((w) => w.status === "playing").slice(0, 12) : [];
 
   return (
     <div>
@@ -38,7 +42,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
             <>
               <BacklogPicker categorySlug={query.cat} />
               {editor && (
-                <LinkButton href="/items/new" variant="ghost">
+                <LinkButton href="/items/new" variant="primary">
                   <Plus /> Add
                 </LinkButton>
               )}
@@ -50,12 +54,12 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           visible.length === 0
             ? "Everything you own, and everything you'd like to."
             : `${pluralise(ownedCount, "thing")} owned across ${pluralise(copyCount, "copy", "copies")}${
-                results.length !== visible.length ? ` · showing ${results.length.toLocaleString("en-GB")}` : ""
-              }`
+                seenCount && query.own === "all" ? ` · ${seenCount.toLocaleString("en-GB")} more seen but not owned` : ""
+              }${results.length !== visible.length && results.length !== inScope.length ? ` · showing ${results.length.toLocaleString("en-GB")}` : ""}`
         }
       />
 
-      {visible.length > 0 && <CategorySwitcher categories={categories} works={visible} query={query} />}
+      {visible.length > 0 && <CategorySwitcher categories={categories} works={inScope} query={query} />}
 
       {visible.length === 0 ? (
         <EmptyState
@@ -75,7 +79,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         </EmptyState>
       ) : (
         <>
-          <LibraryFilters query={query} autoFocus={sp.focus === "search"} />
+          <LibraryFilters query={query} />
 
           {inProgress.length > 0 && (
             <section className="mb-10">

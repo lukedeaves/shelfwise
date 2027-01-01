@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireEditor } from "@/lib/auth";
-import { bad, date, handle, int, notFound, readBody, str } from "@/lib/api";
+import { bad, date, handle, int, notFound, oneOf, readBody, str } from "@/lib/api";
+import { PLACES } from "@/lib/kinds";
 
 /**
- * Log a session: { workId, copyId?, date?, minutes?, note?, completed? }.
+ * Log a session: { workId, copyId?, place?, date?, minutes?, note?, completed? }.
+ * "place" says where, when it wasn't one of your copies (cinema, streaming…).
  * "completed" also marks the work as finished.
  */
 export const POST = handle(async (req: NextRequest) => {
@@ -30,6 +32,7 @@ export const POST = handle(async (req: NextRequest) => {
       minutes: int(body.minutes, { min: 0, max: 100000 }),
       note: str(body.note, 4000),
       completed,
+      place: copyId ? null : oneOf(body.place, PLACES.map((p) => p.value)),
     },
   });
   if (work.category.hasStatus) {

@@ -31,6 +31,7 @@ model Category {
 
   fields FieldDefinition[]
   works  Work[]
+  inbox  InboxItem[]
 }
 
 // Your own fields. Built-in fields are defined in code, not here.
@@ -263,6 +264,8 @@ model Activity {
   minutes   Int?
   note      String?
   completed Boolean  @default(false)
+  /// Where, when it wasn't your own copy: cinema | streaming | tv | library | borrowed | friend | live | other
+  place     String?
   createdAt DateTime @default(now())
 
   work Work  @relation(fields: [workId], references: [id], onDelete: Cascade)
@@ -298,6 +301,23 @@ model SteamGame {
   missing      Boolean   @default(false) // no longer returned by Steam
   firstSeen    DateTime  @default(now())
   lastSeen     DateTime  @default(now())
+}
+
+/// A title from an imported spreadsheet, waiting in the Inbox to be matched,
+/// added or ignored. Rows with the same title and year share one entry.
+model InboxItem {
+  id         String   @id @default(cuid())
+  categoryId String
+  title      String
+  year       Int?
+  rows       String // JSON: the parsed rows (edition, copy, wishlist details)
+  source     String   @default("import") // the file name it came from
+  status     String   @default("pending") // pending | ignored
+  createdAt  DateTime @default(now())
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 model Setting {

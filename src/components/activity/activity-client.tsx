@@ -42,7 +42,7 @@ export function QuickLog() {
   );
 }
 
-type Entry = { id: string; date: string; minutes: number | null; note: string | null; completed: boolean; copyLabel: string | null; work: WorkRef };
+type Entry = { id: string; date: string; minutes: number | null; note: string | null; completed: boolean; where: string | null; work: WorkRef };
 
 export function ActivityList({ entries }: { entries: Entry[] }) {
   const { categories } = useApp();
@@ -86,7 +86,7 @@ export function ActivityList({ entries }: { entries: Entry[] }) {
                           </span>
                         )}
                       </p>
-                      <p className="truncate text-xs text-fg-3">{[e.copyLabel, e.note].filter(Boolean).join(" · ")}</p>
+                      <p className="truncate text-xs text-fg-3">{[e.where, e.note].filter(Boolean).join(" · ")}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-xs font-medium text-fg-2">{relativeDay(new Date(e.date))}</p>

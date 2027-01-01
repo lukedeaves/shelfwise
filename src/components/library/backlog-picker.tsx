@@ -31,7 +31,7 @@ export function BacklogPicker({ categorySlug }: { categorySlug?: string }) {
   return (
     <>
       <Button
-        variant="ghost"
+        variant="secondary"
         onClick={() => {
           setOpen(true);
           roll();

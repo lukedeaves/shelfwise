@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireEditor } from "@/lib/auth";
-import { bad, handle, readBody, str, int, oneOf, InputError } from "@/lib/api";
+import { bad, date, handle, readBody, str, int, oneOf, InputError } from "@/lib/api";
 import { getCategory } from "@/lib/categories";
 import { copyData, editionData, fulfilWishes, uniqueSlug, wishlistData, workData } from "@/lib/mutations";
-import { RELATION_TYPES } from "@/lib/kinds";
+import { PLACES, RELATION_TYPES } from "@/lib/kinds";
 
 /**
  * Add something to Shelfwise:
  * { categoryId, title, …work fields, edition?: {…}, copy?: {…} | null, wishlist?: {…} | null,
- *   seriesId?, seriesLabel?, relation?: { type, toId } }
+ *   seriesId?, seriesLabel?, relation?: { type, toId },
+ *   seen?: { date?, place?, completed? } } (seen: watched/read/played it without owning it, logged straight away)
  */
 export const POST = handle(async (req: NextRequest) => {
   const denied = await requireEditor();
@@ -69,6 +70,16 @@ export const POST = handle(async (req: NextRequest) => {
   }
   if (relType && relTo && (await prisma.work.findUnique({ where: { id: relTo } }))) {
     await prisma.workRelation.create({ data: { fromId: work.id, toId: relTo, type: relType } });
+  }
+  const seen = body.seen && typeof body.seen === "object" ? (body.seen as Record<string, unknown>) : null;
+  if (seen && cat.hasActivity) {
+    const completed = seen.completed === true;
+    await prisma.activity.create({
+      data: { workId: work.id, date: date(seen.date) ?? new Date(), place: oneOf(seen.place, PLACES.map((p) => p.value)), completed },
+    });
+    if (cat.hasStatus && !(data as { status?: string | null }).status) {
+      await prisma.work.update({ where: { id: work.id }, data: { status: completed ? "finished" : "playing" } });
+    }
   }
   if (cpData && body.fulfilWishlist !== false) {
     await fulfilWishes(prisma, work.id, { editionId: edition.id, ...(cpData as object) });

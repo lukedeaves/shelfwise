@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { parseAttributes, parseJson, type Attributes } from "@/lib/fields";
+import { placeLabel } from "@/lib/kinds";
 
 /**
  * Read-side queries for pages. Everything returned is plain data, safe to pass
@@ -347,7 +348,7 @@ export async function getWorkDetail(slug: string, { includePrivate = true }: { i
       minutes: a.minutes,
       note: a.note,
       completed: a.completed,
-      copyLabel: a.copy ? copyLabel(a.copy) : null,
+      where: a.copy ? copyLabel(a.copy) : placeLabel(a.place),
     })),
     wishlist: w.wishlist.map((x) => ({
       id: x.id,
@@ -485,7 +486,7 @@ export async function getRecentActivity(limit = 300) {
     minutes: a.minutes,
     note: a.note,
     completed: a.completed,
-    copyLabel: a.copy ? copyLabel(a.copy) : null,
+    where: a.copy ? copyLabel(a.copy) : placeLabel(a.place),
     work: toRef(a.work),
   }));
 }

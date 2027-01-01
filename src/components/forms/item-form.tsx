@@ -12,11 +12,11 @@ import { CoverInput } from "./photo-input";
 import { CopyFields, copyPayload, emptyCopy, type CopyDraft } from "./copy-fields";
 import { LookupPanel, type LookupResult } from "./lookup-panel";
 import { activeFields, forCategory, type CategoryInfo } from "@/lib/types";
-import { PLAY_STATUSES, coverRatio, statusLabel } from "@/lib/kinds";
+import { PLAY_STATUSES, coverRatio, placesFor, seenPhrase, statusLabel } from "@/lib/kinds";
 import { CategoryIcon } from "@/lib/icons";
 import { categoryStyle } from "@/lib/palette";
 import type { Attributes } from "@/lib/fields";
-import { cn } from "@/lib/utils";
+import { cn, toDateInput } from "@/lib/utils";
 
 export interface ItemDraft {
   id?: string;
@@ -35,7 +35,7 @@ export interface ItemDraft {
   achievementsTotal: string;
 }
 
-type Ownership = "own" | "want" | "track";
+type Ownership = "own" | "want" | "seen";
 
 export function ItemForm({
   mode,
@@ -56,6 +56,7 @@ export function ItemForm({
   const [edition, setEdition] = useState({ releaseDate: "", barcode: "", isbn: "", catalogueNumber: "", attributes: {} as Attributes });
   const [copy, setCopy] = useState<CopyDraft>(emptyCopy());
   const [wish, setWish] = useState({ priority: 2, maxPrice: null as number | null, note: "", platformId: "", storefrontId: "", formatId: "" });
+  const [seen, setSeen] = useState({ date: toDateInput(new Date()), place: "", completed: true });
   const [addAnother, setAddAnother] = useState(false);
 
   const category: CategoryInfo | undefined = categories.find((c) => c.id === draft.categoryId);
@@ -153,6 +154,7 @@ export function ItemForm({
                 editionId: editionName ? "new" : null,
               }
             : null,
+        seen: ownership === "seen" && category.hasActivity ? { date: seen.date, place: seen.place || null, completed: category.hasStatus && seen.completed } : null,
         seriesId: context?.seriesId,
         seriesPosition: context?.seriesPosition,
         relation: context?.relation ? { type: context.relation.type, toId: context.relation.toId } : undefined,
@@ -254,10 +256,37 @@ export function ItemForm({
               <div className="mb-5 grid gap-2 sm:grid-cols-3">
                 <Choice icon={Package} active={ownership === "own"} onClick={() => setOwnership("own")} title="I own it" text="Record where and how you own it." />
                 <Choice icon={Heart} active={ownership === "want"} onClick={() => setOwnership("want")} title="I want it" text="Add it to your wishlist." />
-                <Choice icon={Eye} active={ownership === "track"} onClick={() => setOwnership("track")} title="Just tracking" text={`E.g. ${category.verb} but don't own.`} />
+                {category.hasActivity ? (
+                  <Choice icon={Eye} active={ownership === "seen"} onClick={() => setOwnership("seen")} title={seenPhrase(category.verb)} text={`${category.verb[0].toUpperCase()}${category.verb.slice(1)} it somewhere, but don't own it.`} />
+                ) : (
+                  <Choice icon={Eye} active={ownership === "seen"} onClick={() => setOwnership("seen")} title="Just a record" text="Neither owned nor wanted." />
+                )}
               </div>
 
-              {ownership !== "track" && category.hasEditions && (
+              {ownership === "seen" && category.hasActivity && (
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <FormField label={`When ${category.verb}`} htmlFor="seen-date">
+                    <Input id="seen-date" type="date" value={seen.date} onChange={(e) => setSeen({ ...seen, date: e.target.value })} />
+                  </FormField>
+                  <FormField label="Where" htmlFor="seen-place">
+                    <Select id="seen-place" value={seen.place} onChange={(e) => setSeen({ ...seen, place: e.target.value })}>
+                      <option value="">Not recorded</option>
+                      {placesFor(category.key).map((p) => (
+                        <option key={p.value} value={p.value}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                  {category.hasStatus && (
+                    <div className="flex items-end pb-2">
+                      <Checkbox checked={seen.completed} onChange={(v) => setSeen({ ...seen, completed: v })} label="Finished it" />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {ownership !== "seen" && category.hasEditions && (
                 <div className="mb-5 space-y-4 rounded-xl border border-line p-4">
                   <FormField label="Edition" htmlFor="edition-name" hint="Leave blank for the standard release">
                     <Input id="edition-name" value={editionName} onChange={(e) => setEditionName(e.target.value)} placeholder={EDITION_HINT[category.key ?? ""] ?? "e.g. Deluxe edition"} />

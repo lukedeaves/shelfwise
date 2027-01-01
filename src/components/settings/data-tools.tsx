@@ -40,7 +40,9 @@ export function ExportCard() {
 
 type ImportResult = {
   dryRun: boolean;
-  summary: { items: number; existing: number; editions: number; copies: number; wishes: number; rows: number };
+  summary?: { items: number; existing: number; copies: number; wishes: number; rows: number };
+  queued?: number;
+  duplicates?: number;
   errors: { row: number; message: string }[];
   ignoredColumns: string[];
 };
@@ -59,10 +61,11 @@ export function ImportCard() {
     if (!csv) return;
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ categoryId: cat, csv, dryRun }) });
+    const res = await fetch("/api/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ categoryId: cat, csv, fileName, dryRun }) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok && !data.summary) return setError(data.error ?? "The import failed");
+    if (!dryRun && res.ok) return router.push("/inbox?from=import");
     setResult(data);
     if (!dryRun && res.ok) {
       setCsv(null);
@@ -72,7 +75,7 @@ export function ImportCard() {
   }
 
   return (
-    <Card title="Import from a spreadsheet" subtitle="Save it as CSV first. Columns are matched by their headings, in any order.">
+    <Card title="Import from a spreadsheet" subtitle="Save it as CSV first. Columns are matched by their headings, in any order. Everything goes to the Inbox first, so you can check each title before it joins the collection.">
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-2">
           <FormField label="Into" htmlFor="imp-cat">
@@ -109,15 +112,15 @@ export function ImportCard() {
             {busy ? <Loader2 className="animate-spin" /> : null} Check it first
           </Button>
           <Button variant="primary" disabled={!csv || busy || (result?.dryRun === true && result.errors.length > 0)} onClick={() => send(false)}>
-            Import
+            Send to the Inbox
           </Button>
         </div>
         <ErrorText>{error}</ErrorText>
-        {result && (
+        {result?.summary && (
           <div className="rounded-xl bg-surface-2 p-3 text-sm">
             <p className="font-medium">
-              {result.dryRun ? "If you import this file:" : "Imported:"} {result.summary.items} new item{result.summary.items === 1 ? "" : "s"}
-              {result.summary.existing ? `, ${result.summary.existing} already here (copies are added to them)` : ""}, {result.summary.copies} cop{result.summary.copies === 1 ? "y" : "ies"}, {result.summary.wishes} wish
+              {result.summary.rows} row{result.summary.rows === 1 ? "" : "s"}: {result.summary.items + result.summary.existing} title{result.summary.items + result.summary.existing === 1 ? "" : "s"}
+              {result.summary.existing ? ` (${result.summary.existing} already in your collection)` : ""}, {result.summary.copies} cop{result.summary.copies === 1 ? "y" : "ies"}, {result.summary.wishes} wish
               {result.summary.wishes === 1 ? "" : "es"}.
             </p>
             {result.ignoredColumns.length > 0 && <p className="mt-1 text-xs text-fg-3">Ignored columns: {result.ignoredColumns.join(", ")}</p>}

@@ -8,7 +8,8 @@ export interface LibraryQuery {
   q: string;
   cat: string; // category slug or ""
   status: string;
-  own: "all" | "owned" | "wanted" | "not-owned";
+  /** "all" is the default: owned and wanted. "seen" is neither (watched at the cinema, borrowed…). */
+  own: "all" | "owned" | "wanted" | "seen" | "everything";
   platform: string;
   storefront: string;
   format: string;
@@ -34,7 +35,7 @@ export function parseQuery(sp: SearchParams): LibraryQuery {
     q: first(sp.q).trim(),
     cat: first(sp.cat),
     status: first(sp.status),
-    own: own === "owned" || own === "wanted" || own === "not-owned" ? own : "all",
+    own: own === "owned" || own === "wanted" || own === "seen" || own === "everything" ? own : own === "not-owned" ? "seen" : "all",
     platform: first(sp.platform),
     storefront: first(sp.storefront),
     format: first(sp.format),
@@ -50,6 +51,15 @@ export function parseQuery(sp: SearchParams): LibraryQuery {
 
 export function isOwned(w: LibraryWork): boolean {
   return w.copies.length > 0 || w.ownedVia.length > 0;
+}
+
+/** Whether a work belongs under an ownership choice. The default shows what you own or want. */
+export function matchesOwnership(w: LibraryWork, own: LibraryQuery["own"]): boolean {
+  if (own === "everything") return true;
+  if (own === "owned") return isOwned(w);
+  if (own === "wanted") return w.wanted;
+  if (own === "seen") return !isOwned(w) && !w.wanted;
+  return isOwned(w) || w.wanted;
 }
 
 /** Filterable fields for the selected category (built-in and yours). */
@@ -73,9 +83,7 @@ export function applyQuery(works: LibraryWork[], query: LibraryQuery, categories
     if (cat && w.categoryId !== cat.id) return false;
     if (words.length && !words.every((word) => w.searchText.includes(word))) return false;
     if (query.status === "none" ? w.status : query.status && w.status !== query.status) return false;
-    if (query.own === "owned" && !isOwned(w)) return false;
-    if (query.own === "wanted" && !w.wanted) return false;
-    if (query.own === "not-owned" && isOwned(w)) return false;
+    if (!matchesOwnership(w, query.own)) return false;
     if (query.fav && !w.favourite) return false;
     if (platform && !w.copies.some((c) => c.platform === platform)) return false;
     if (storefront && !w.copies.some((c) => c.storefront === storefront)) return false;

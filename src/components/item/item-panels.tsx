@@ -14,7 +14,7 @@ import { MoneyInput } from "@/components/forms/field-input";
 import { WorkPicker } from "@/components/forms/work-picker";
 import { CopyFields, copyPayload, emptyCopy, type CopyDraft } from "@/components/forms/copy-fields";
 import { Cover } from "@/components/covers/cover";
-import { PLAY_STATUSES, RELATION_TYPES, statusLabel } from "@/lib/kinds";
+import { PLAY_STATUSES, RELATION_TYPES, placesFor, statusLabel } from "@/lib/kinds";
 import { formatMoney } from "@/lib/fields";
 import { categoryStyle } from "@/lib/palette";
 import { cn, formatHours, relativeDay, toDateInput } from "@/lib/utils";
@@ -144,7 +144,7 @@ export function ActivitySection({ work, category }: { work: WorkDetail; category
                       </span>
                     )}
                   </p>
-                  {a.copyLabel && <p className="text-xs text-fg-3">{a.copyLabel}</p>}
+                  {a.where && <p className="text-xs text-fg-3">{a.where}</p>}
                   {a.note && <p className="mt-0.5 text-sm text-fg-2">{a.note}</p>}
                 </div>
                 {editor && (
@@ -174,7 +174,11 @@ export function ActivityModal({ work, category, onClose }: { work: Pick<WorkDeta
       .filter((c) => c.state === "owned")
       .map((c) => ({ id: c.id, label: [e.isDefault ? null : e.name, c.storefront, c.platform, c.format].filter(Boolean).join(" · ") || "Copy" })),
   );
-  const [d, setD] = useState({ date: toDateInput(new Date()), hours: "", minutes: "", copyId: copies.length === 1 ? copies[0].id : "", note: "", completed: false });
+  const places = placesFor(category.key);
+  // "Where" is one choice: one of your copies, or somewhere else (cinema, streaming…)
+  const [d, setD] = useState({ date: toDateInput(new Date()), hours: "", minutes: "", where: copies.length === 1 ? `copy:${copies[0].id}` : "", note: "", completed: false });
+  const copyId = d.where.startsWith("copy:") ? d.where.slice(5) : null;
+  const place = d.where && !copyId ? d.where : null;
   const total = (Number(d.hours) || 0) * 60 + (Number(d.minutes) || 0);
   return (
     <Modal
@@ -188,7 +192,7 @@ export function ActivityModal({ work, category, onClose }: { work: Pick<WorkDeta
             variant="primary"
             disabled={busy}
             onClick={async () => {
-              if (await call("/api/activity", "POST", { workId: work.id, date: d.date, minutes: total || null, copyId: d.copyId || null, note: d.note || null, completed: d.completed })) onClose();
+              if (await call("/api/activity", "POST", { workId: work.id, date: d.date, minutes: total || null, copyId, place, note: d.note || null, completed: d.completed })) onClose();
             }}
           >
             {busy ? "Saving…" : "Save"}
@@ -208,18 +212,27 @@ export function ActivityModal({ work, category, onClose }: { work: Pick<WorkDeta
             <Input id="act-min" type="number" min={0} max={59} inputMode="numeric" value={d.minutes} onChange={(e) => setD({ ...d, minutes: e.target.value })} />
           </FormField>
         </div>
-        {copies.length > 1 && (
-          <FormField label="Which copy" htmlFor="act-copy">
-            <Select id="act-copy" value={d.copyId} onChange={(e) => setD({ ...d, copyId: e.target.value })}>
-              <option value="">Not recorded</option>
-              {copies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
+        <FormField label="Where" htmlFor="act-where">
+          <Select id="act-where" value={d.where} onChange={(e) => setD({ ...d, where: e.target.value })}>
+            <option value="">Not recorded</option>
+            {copies.length > 0 && (
+              <optgroup label={copies.length === 1 ? "Your copy" : "Your copies"}>
+                {copies.map((c) => (
+                  <option key={c.id} value={`copy:${c.id}`}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="Not your copy">
+              {places.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
                 </option>
               ))}
-            </Select>
-          </FormField>
-        )}
+            </optgroup>
+          </Select>
+        </FormField>
         <FormField label="Note" htmlFor="act-note">
           <Textarea id="act-note" rows={2} value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} />
         </FormField>

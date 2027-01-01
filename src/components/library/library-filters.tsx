@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { LayoutGrid, List, Search, SlidersHorizontal, Star, Table2, X } from "lucide-react";
 import { useApp } from "@/components/app-context";
 import { libraryHref, type LibraryQuery } from "@/lib/library-filter";
@@ -8,24 +8,15 @@ import { forCategory } from "@/lib/types";
 import { PLAY_STATUSES, statusLabel } from "@/lib/kinds";
 import { isFilterable } from "@/lib/fields";
 import { cn } from "@/lib/utils";
-import { ListControls, SortSelect, ViewToggle } from "home-design";
-
-const selectClass =
-  "h-8 rounded-full border border-line bg-surface pl-3 pr-7 text-xs font-medium text-fg-2 hover:border-line-strong focus:border-accent focus:outline-none data-[active=true]:border-accent data-[active=true]:bg-accent-soft data-[active=true]:text-accent";
+import { Dropdown, FilterToggle, ListControls, SortSelect, ViewToggle, filterChipClass } from "home-design";
 
 /** One row of filters above the library. Every change updates the URL, so filtered views can be bookmarked. */
-export function LibraryFilters({ query, autoFocus }: { query: LibraryQuery; autoFocus?: boolean }) {
+export function LibraryFilters({ query }: { query: LibraryQuery }) {
   const router = useRouter();
   const { categories, lists } = useApp();
   const [pending, startTransition] = useTransition();
-  const [q, setQ] = useState(query.q);
   const [open, setOpen] = useState(false);
   const cat = categories.find((c) => c.slug === query.cat);
-
-  // Keep the box in step when the search changes elsewhere (e.g. the header search)
-  useEffect(() => {
-    queueMicrotask(() => setQ(query.q));
-  }, [query.q]);
 
   const go = (changes: Partial<Record<string, string | null>>) =>
     startTransition(() => router.replace(libraryHref(query, changes), { scroll: false }));
@@ -38,167 +29,90 @@ export function LibraryFilters({ query, autoFocus }: { query: LibraryQuery; auto
   const formats = listFor(lists.formats);
   const showStatus = cat ? cat.hasStatus : categories.some((c) => c.hasStatus);
   const fieldFilters = cat ? cat.fields.filter(isFilterable) : [];
+  const opts = (any: string, list: { id: string; name: string }[]) => [{ value: "", label: any }, ...list.map((x) => ({ value: x.id, label: x.name }))];
 
   const activeCount =
     [query.status, query.own !== "all" ? query.own : "", query.platform, query.storefront, query.format, query.location, query.loan ? "1" : "", query.fav ? "1" : ""].filter(Boolean).length +
     Object.keys(query.fields).length;
-  const active =
-    query.status || query.own !== "all" || query.platform || query.storefront || query.format || query.location || query.loan || query.fav || Object.keys(query.fields).length > 0;
+  const active = activeCount > 0 || Boolean(query.q);
 
   return (
     <div className={cn("mb-6 flex flex-wrap items-center gap-2 transition-opacity", pending && "opacity-60")}>
-      <form
-        className="relative w-full sm:w-56"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go({ q: q.trim() || null });
-        }}
-      >
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-3" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onBlur={() => q.trim() !== query.q && go({ q: q.trim() || null })}
-          placeholder={cat ? `Search ${cat.name.toLowerCase()}…` : "Search…"}
-          autoFocus={autoFocus}
-          aria-label="Search the library"
-          className="h-8 w-full rounded-full border border-line bg-surface pl-8 pr-3 text-xs placeholder:text-fg-3 focus:border-accent focus:outline-none"
-        />
-      </form>
+      {/* The header search fills this in; shown here so it's clear the list is searched, and easy to clear */}
+      {query.q && (
+        <button type="button" onClick={() => go({ q: null })} className={filterChipClass(true)} aria-label={`Clear the search for ${query.q}`}>
+          <Search /> “{query.q}” <X />
+        </button>
+      )}
 
       {/* On phones the filters fold away behind this button */}
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium md:hidden",
-          activeCount ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-fg-2",
-        )}
-      >
-        <SlidersHorizontal className="h-3.5 w-3.5" /> Filters{activeCount ? ` (${activeCount})` : ""}
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={cn(filterChipClass(activeCount > 0), "md:hidden")}>
+        <SlidersHorizontal /> Filters{activeCount ? ` (${activeCount})` : ""}
       </button>
 
       <div className={cn("w-full flex-wrap items-center gap-2 md:contents", open ? "flex" : "hidden")}>
-      <select aria-label="Ownership" className={selectClass} data-active={query.own !== "all"} value={query.own} onChange={(e) => go({ own: e.target.value === "all" ? null : e.target.value })}>
-        <option value="all">Owned and wanted</option>
-        <option value="owned">Owned</option>
-        <option value="wanted">On wishlist</option>
-        <option value="not-owned">Not owned</option>
-      </select>
-
-      {showStatus && (
-        <select aria-label="Progress" className={selectClass} data-active={Boolean(query.status)} value={query.status} onChange={(e) => go({ status: e.target.value || null })}>
-          <option value="">Any progress</option>
-          {PLAY_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>
-              {statusLabel(s.value, cat?.verb)}
-            </option>
-          ))}
-          <option value="none">No status</option>
-        </select>
-      )}
-
-      {platforms.length > 0 && (
-        <select aria-label="Platform" className={selectClass} data-active={Boolean(query.platform)} value={query.platform} onChange={(e) => go({ platform: e.target.value || null })}>
-          <option value="">Any platform</option>
-          {platforms.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      )}
-      {storefronts.length > 0 && (
-        <select aria-label="Storefront" className={selectClass} data-active={Boolean(query.storefront)} value={query.storefront} onChange={(e) => go({ storefront: e.target.value || null })}>
-          <option value="">Any store</option>
-          {storefronts.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      )}
-      {formats.length > 0 && (
-        <select aria-label="Format" className={selectClass} data-active={Boolean(query.format)} value={query.format} onChange={(e) => go({ format: e.target.value || null })}>
-          <option value="">Any format</option>
-          {formats.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      )}
-      {lists.locations.length > 0 && (
-        <select aria-label="Location" className={selectClass} data-active={Boolean(query.location)} value={query.location} onChange={(e) => go({ location: e.target.value || null })}>
-          <option value="">Anywhere</option>
-          {lists.locations.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      )}
-
-      {fieldFilters.map((def) => {
-        const value = query.fields[def.key] ?? "";
-        const set = (v: string) => go({ [`f.${def.key}`]: v || null });
-        if (def.type === "boolean") {
-          return (
-            <select key={def.key} aria-label={def.label} className={selectClass} data-active={Boolean(value)} value={value} onChange={(e) => set(e.target.value)}>
-              <option value="">{def.label}: any</option>
-              <option value="yes">{def.label}: yes</option>
-              <option value="no">{def.label}: no</option>
-            </select>
-          );
-        }
-        if (def.type === "tags") {
-          return <TagFilter key={def.key} label={def.label} value={value} onChange={set} />;
-        }
-        return (
-          <select key={def.key} aria-label={def.label} className={selectClass} data-active={Boolean(value)} value={value} onChange={(e) => set(e.target.value)}>
-            <option value="">Any {def.label.toLowerCase()}</option>
-            {def.options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        );
-      })}
-
-      <button
-        type="button"
-        onClick={() => go({ fav: query.fav ? null : "1" })}
-        className={cn(
-          "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium",
-          query.fav ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-fg-2 hover:border-line-strong",
+        <Dropdown
+          label="Ownership"
+          value={query.own}
+          onChange={(v) => go({ own: v === "all" ? null : v })}
+          options={[
+            { value: "all", label: "Owned and wanted" },
+            { value: "owned", label: "Owned" },
+            { value: "wanted", label: "On wishlist" },
+            { value: "seen", label: "Seen, not owned" },
+            { value: "everything", label: "Everything" },
+          ]}
+        />
+        {showStatus && (
+          <Dropdown
+            label="Progress"
+            value={query.status}
+            onChange={(v) => go({ status: v || null })}
+            options={[{ value: "", label: "Any progress" }, ...PLAY_STATUSES.map((s) => ({ value: s.value as string, label: statusLabel(s.value, cat?.verb) })), { value: "none", label: "No status" }]}
+          />
         )}
-        aria-pressed={query.fav}
-      >
-        <Star className={cn("h-3.5 w-3.5", query.fav && "fill-current")} /> Favourites
-      </button>
-      <button
-        type="button"
-        onClick={() => go({ loan: query.loan ? null : "1" })}
-        className={cn(
-          "inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium",
-          query.loan ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-fg-2 hover:border-line-strong",
-        )}
-        aria-pressed={query.loan}
-      >
-        On loan
-      </button>
+        {platforms.length > 0 && <Dropdown label="Platform" value={query.platform} onChange={(v) => go({ platform: v || null })} options={opts("Any platform", platforms)} />}
+        {storefronts.length > 0 && <Dropdown label="Store" value={query.storefront} onChange={(v) => go({ storefront: v || null })} options={opts("Any store", storefronts)} />}
+        {formats.length > 0 && <Dropdown label="Format" value={query.format} onChange={(v) => go({ format: v || null })} options={opts("Any format", formats)} />}
+        {lists.locations.length > 0 && <Dropdown label="Location" value={query.location} onChange={(v) => go({ location: v || null })} options={opts("Anywhere", lists.locations)} />}
 
+        {fieldFilters.map((def) => {
+          const value = query.fields[def.key] ?? "";
+          const set = (v: string) => go({ [`f.${def.key}`]: v || null });
+          if (def.type === "boolean") {
+            return (
+              <Dropdown
+                key={def.key}
+                label={def.label}
+                value={value}
+                onChange={set}
+                options={[
+                  { value: "", label: `${def.label}: any` },
+                  { value: "yes", label: `${def.label}: yes` },
+                  { value: "no", label: `${def.label}: no` },
+                ]}
+              />
+            );
+          }
+          if (def.type === "tags") return <TagFilter key={def.key} label={def.label} value={value} onChange={set} />;
+          return <Dropdown key={def.key} label={def.label} value={value} onChange={set} options={[{ value: "", label: `Any ${def.label.toLowerCase()}` }, ...def.options.map((o) => ({ value: o.id, label: o.label }))]} />;
+        })}
+
+        <FilterToggle active={query.fav} onClick={() => go({ fav: query.fav ? null : "1" })}>
+          <Star className={cn(query.fav && "fill-current")} /> Favourites
+        </FilterToggle>
+        <FilterToggle active={query.loan} onClick={() => go({ loan: query.loan ? null : "1" })}>
+          On loan
+        </FilterToggle>
       </div>
 
       {active && (
         <button
           type="button"
-          onClick={() => router.replace(libraryHref(query, { status: null, own: null, platform: null, storefront: null, format: null, location: null, loan: null, fav: null, cat: query.cat || null }))}
-          className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-fg-3 hover:text-fg"
+          onClick={() => router.replace(libraryHref(query, { q: null, status: null, own: null, platform: null, storefront: null, format: null, location: null, loan: null, fav: null, cat: query.cat || null }))}
+          className="inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-sm font-medium text-fg-3 hover:text-fg"
         >
-          <X className="h-3.5 w-3.5" /> Clear
+          <X className="h-4 w-4" /> Clear
         </button>
       )}
 
@@ -245,7 +159,7 @@ function TagFilter({ label, value, onChange }: { label: string; value: string; o
         placeholder={label}
         aria-label={`${label} tag`}
         data-active={Boolean(value)}
-        className="h-8 w-28 rounded-full border border-line bg-surface px-3 text-xs placeholder:text-fg-3 focus:border-accent focus:outline-none data-[active=true]:border-accent data-[active=true]:bg-accent-soft"
+        className="h-9 w-32 rounded-xl border border-line bg-surface px-3 text-sm placeholder:text-fg-3 focus:border-accent focus:outline-none data-[active=true]:border-accent data-[active=true]:bg-accent-soft"
       />
     </form>
   );

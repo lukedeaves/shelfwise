@@ -44,7 +44,7 @@ export default async function WishlistPage({ searchParams }: { searchParams: Pro
 
       {usedCats.length > 1 && (
         <nav className="mb-5 flex flex-wrap gap-2" aria-label="Categories">
-          <Link href="/wishlist" className={cn("h-8 rounded-full border px-3 text-sm font-medium leading-8", !category ? "border-fg bg-fg text-page" : "border-line bg-surface text-fg-2")}>
+          <Link href="/wishlist" className={cn("flex h-10 items-center rounded-xl border px-3.5 text-sm font-medium", !category ? "border-fg bg-fg text-page" : "border-line bg-surface text-fg-2 hover:border-line-strong hover:text-fg")}>
             Everything
           </Link>
           {usedCats.map((c) => (
@@ -52,9 +52,9 @@ export default async function WishlistPage({ searchParams }: { searchParams: Pro
               key={c.id}
               href={`/wishlist?cat=${c.slug}`}
               style={categoryStyle(c.color)}
-              className={cn("flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium", c.id === category?.id ? "cat-tag border-transparent" : "border-line bg-surface text-fg-2")}
+              className={cn("flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium", c.id === category?.id ? "cat-tag border-transparent" : "border-line bg-surface text-fg-2 hover:border-line-strong hover:text-fg")}
             >
-              <CategoryIcon name={c.icon} className="cat-fg h-3.5 w-3.5" /> {c.name}
+              <CategoryIcon name={c.icon} className="cat-fg h-4 w-4" /> {c.name}
             </Link>
           ))}
         </nav>

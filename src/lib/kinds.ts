@@ -284,3 +284,32 @@ export const COVER_SHAPES: { value: CoverShape; label: string; ratio: string }[]
 export function coverRatio(shape: string): string {
   return COVER_SHAPES.find((s) => s.value === shape)?.ratio ?? "3 / 4";
 }
+
+/**
+ * Where something was watched, played, read or listened to when it wasn't your
+ * own copy. "kinds" limits a place to the built-in categories it makes sense
+ * for; places without it suit every category.
+ */
+export const PLACES: { value: string; label: string; kinds?: string[] }[] = [
+  { value: "cinema", label: "At the cinema", kinds: ["film-tv"] },
+  { value: "streaming", label: "Streaming", kinds: ["film-tv", "music", "video-game"] },
+  { value: "tv", label: "On TV", kinds: ["film-tv"] },
+  { value: "live", label: "Live", kinds: ["music"] },
+  { value: "library", label: "From a library", kinds: ["book", "film-tv", "music"] },
+  { value: "borrowed", label: "Borrowed" },
+  { value: "friend", label: "At a friend's" },
+  { value: "other", label: "Somewhere else" },
+];
+
+export function placesFor(categoryKey: string | null | undefined) {
+  return PLACES.filter((p) => !p.kinds || (categoryKey ? p.kinds.includes(categoryKey) : false));
+}
+
+export function placeLabel(place: string | null | undefined): string | null {
+  return place ? (PLACES.find((p) => p.value === place)?.label ?? null) : null;
+}
+
+/** "I've watched it", "I've listened to it"… */
+export function seenPhrase(verb: string): string {
+  return `I've ${verb === "listened" ? "listened to" : verb} it`;
+}

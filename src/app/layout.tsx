@@ -1,3 +1,4 @@
+import { inboxCount as countInbox } from "@/lib/inbox";
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import Script from "next/script";
@@ -9,7 +10,6 @@ import { AppProvider } from "@/components/app-context";
 import { isEditor } from "@/lib/auth";
 import { getCategories, getLists } from "@/lib/categories";
 import { enabledProviders } from "@/lib/lookup/providers";
-import { db } from "@/lib/db";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap", axes: ["SOFT", "WONK", "opsz"] });
@@ -30,12 +30,11 @@ export const viewport: Viewport = {
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const prisma = await db();
   const [editor, categories, lists, inboxCount] = await Promise.all([
     isEditor(),
     getCategories(),
     getLists(),
-    prisma.steamGame.count({ where: { status: "pending" } }),
+    countInbox(),
   ]);
 
   return (

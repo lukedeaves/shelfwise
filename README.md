@@ -21,7 +21,8 @@ On top of that:
 - **Wishlist.** Want something you don't own, or a different version of something you do (own it on Steam, want it on PlayStation). Adding a matching copy ticks the wish off; "I bought it" turns a wish into a copy in one step.
 - **Series.** Franchises in play or watch order. Things you don't own show as gaps, with one click to wish for them. One franchise can have both a release-order and a story-order series.
 - **Links.** DLC, expansions, remasters, remakes, sequels, seasons, soundtracks. If an edition includes another item (a Gold Edition's expansion, a box set's films), owning the edition counts as owning those too.
-- **Progress and activity.** Not started / in progress / finished / abandoned, a dated log of each time you played, watched, read or listened, and hours played (from the log and from Steam).
+- **Progress and activity.** Not started / in progress / finished / abandoned, a dated log of each time you played, watched, read or listened, and hours played (from the log and from Steam). Each entry can say where: one of your copies, or the cinema, streaming, TV, a library, borrowed, at a friend's.
+- **Seen, not owned.** Watched something at the cinema, or read a library book? Add it with "I've watched it" (or read, played, listened to): it's logged straight away with the date and where. The Library shows what you own or want by default; choose **Seen, not owned** to see these, and Stats counts them separately. If you buy it later, add a copy and its history comes with it.
 - **Loans.** Who has what, since when, and when it's due back.
 - **Your own categories and fields.** Settings → Categories. Fields can be text, numbers, dates, money, yes/no, pick-lists or tags, recorded per item, per edition or per copy. Renaming a field or an option never loses data; deleting a field archives it and its values come back if you restore it.
 
@@ -100,7 +101,7 @@ A phone camera can't scan barcodes here, because browsers only allow the camera 
 3. Add `STEAM_API_KEY` and `STEAM_ID` to `.env`, then `sudo systemctl restart shelfwise`.
 4. Settings → Online sources → **Sync now**.
 
-New games land in the **Steam inbox** (the tray icon in the header), each with a suggested match where one looks likely. Confirm, match to something else, add as new (with its cover), or ignore (tools, soundtracks, betas). You can also accept every suggestion, or add every unmatched game, at once. Later syncs add newly bought games to the inbox and update playtime and last played on matched copies. Nothing is ever deleted: a game Steam stops listing (a refund, say) is flagged on its copy.
+New games land in the **Inbox** (the tray icon in the header), each with a suggested match where one looks likely. Confirm, match to something else, add as new (with its cover), or ignore (tools, soundtracks, betas). You can also accept every suggestion, or add every unmatched game, at once. Later syncs add newly bought games to the inbox and update playtime and last played on matched copies. Nothing is ever deleted: a game Steam stops listing (a refund, say) is flagged on its copy.
 
 If the first sync finds no games, set your Steam profile's "Game details" privacy to Public.
 
@@ -117,9 +118,11 @@ systemctl list-timers shelfwise-steam-sync.timer
 
 ## Importing from a spreadsheet
 
-Settings → Data. Pick a category, download its template, fill it in (or rename your own columns to match), save as CSV and import. "Check it first" shows what would be added and lists any problem rows without saving anything.
+Settings → Data. Pick a category, download its template, fill it in (or rename your own columns to match), save as CSV and send it to the Inbox. "Check it first" lists any problem rows without saving anything.
 
-- Rows with the same title and year become copies of one item; an **Edition** column groups them into editions.
+Nothing goes straight into the collection: each title waits in the **Inbox**, alongside new Steam games, with a suggested match where it looks like something you already have (the same title and year, or close to it). Confirm the match, match it to something else, add it as new or ignore it, one at a time or all at once. Suggested matches are listed first, and you can filter by source (Steam or imports) and by whether there's a suggestion. Importing the same file twice doesn't add duplicates.
+
+- Rows with the same title and year become one Inbox entry, with a copy for each row; an **Edition** column groups them into editions.
 - **Owned**: `yes` adds a copy, `want` adds a wish, `sold`/`given away`/`lost` keeps the record, `no` or blank just adds the item.
 - Pick-lists match by label; several values or tags go in one cell separated by `;`.
 - Dates can be `2024-03-31` or `31/03/2024`. Stores, platforms, formats and locations that don't exist yet are created.

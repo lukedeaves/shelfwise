@@ -14,12 +14,12 @@ export function Header({ isEditor, inboxCount }: { isEditor: boolean; inboxCount
         { href: "/wishlist", label: "Wishlist", icon: <Heart /> },
         { href: "/activity", label: "Activity", icon: <Activity />, also: ["/stats"] },
       ]}
-      search={{ resultsPath: "/", iconHref: "/?focus=search", placeholder: "Search everything…", label: "Search everything" }}
+      search={{ resultsPath: "/", placeholder: "Search everything…", label: "Search everything" }}
       addHref="/items/new"
       isEditor={isEditor}
       actions={
         isEditor && inboxCount > 0 ? (
-          <HeaderAction href="/inbox" label={`${inboxCount} Steam game${inboxCount === 1 ? "" : "s"} to review`} count={inboxCount}>
+          <HeaderAction href="/inbox" label={`Inbox: ${inboxCount} to review`} count={inboxCount}>
             <Inbox />
           </HeaderAction>
         ) : null
