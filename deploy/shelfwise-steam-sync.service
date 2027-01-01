@@ -1,0 +1,14 @@
+# Runs one Steam library sync against the running Shelfwise. Started daily by
+# shelfwise-steam-sync.timer. Install both the same way as shelfwise.service.
+# If you changed the port in shelfwise.service, set SHELFWISE_PORT in .env to match.
+
+[Unit]
+Description=Shelfwise: sync the Steam library
+After=shelfwise.service
+Requires=shelfwise.service
+
+[Service]
+Type=oneshot
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/code/shelfwise
+ExecStart=/usr/bin/env npm run --silent sync:steam

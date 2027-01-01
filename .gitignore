@@ -1,0 +1,11 @@
+.DS_Store
+/node_modules
+/.next/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+/src/generated/prisma
+# User data (database, photos): see SHELFWISE_DATA_DIR
+/data/
+/.claude/

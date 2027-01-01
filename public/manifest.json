@@ -1,0 +1,10 @@
+{
+  "name": "Shelfwise",
+  "short_name": "Shelfwise",
+  "description": "Everything you own, and everything you'd like to.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#100e0d",
+  "theme_color": "#b0245f",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

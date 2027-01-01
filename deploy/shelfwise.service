@@ -1,0 +1,28 @@
+# systemd service for Shelfwise.
+#
+# Install (from the project folder; fills in your username and this folder's path):
+#   sed -e "s|/home/YOUR_USER/code/shelfwise|$PWD|" -e "s/YOUR_USER/$USER/g" \
+#     deploy/shelfwise.service | sudo tee /etc/systemd/system/shelfwise.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now shelfwise
+#
+# Settings (SHELFWISE_DATA_DIR, SHELFWISE_PASSWORD, keys…) are read from the project's .env.
+# -H 0.0.0.0 makes it reachable on your home network and over Tailscale.
+# Anyone who can reach it can browse; changes need SHELFWISE_PASSWORD.
+# Never forward this port to the internet from your router.
+
+[Unit]
+Description=Shelfwise
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=YOUR_USER
+WorkingDirectory=/home/YOUR_USER/code/shelfwise
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/env npm run start -- -H 0.0.0.0 -p 2666
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

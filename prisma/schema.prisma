@@ -1,0 +1,306 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ─── Categories ────────────────────────────────────────────────────────────
+// Built-in categories (key set) get extra behaviour from src/lib/kinds.ts.
+// Your own categories (key null) are made in Settings → Categories.
+
+model Category {
+  id           String   @id @default(cuid())
+  key          String?  @unique // built-in key, e.g. "video-game"
+  name         String
+  singular     String
+  slug         String   @unique
+  icon         String
+  color        String // palette name, see src/lib/palette.ts
+  coverShape   String   @default("portrait") // portrait | poster | square | landscape
+  position     Int      @default(0)
+  hasEditions  Boolean  @default(false)
+  hasSeries    Boolean  @default(false)
+  hasActivity  Boolean  @default(false)
+  hasStatus    Boolean  @default(false)
+  activityVerb String? // e.g. "played", "worn"
+  archived     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  fields FieldDefinition[]
+  works  Work[]
+}
+
+// Your own fields. Built-in fields are defined in code, not here.
+model FieldDefinition {
+  id         String  @id @default(cuid())
+  categoryId String
+  key        String // fixed internal key used in `attributes`; never changes
+  label      String
+  type       String // text | longtext | number | date | money | boolean | select | multiselect | tags
+  options    String  @default("[]") // JSON [{ id, label }] for select / multiselect
+  required   Boolean @default(false)
+  position   Int     @default(0)
+  level      String  @default("work") // work | edition | copy
+  archived   Boolean @default(false)
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, key])
+}
+
+// ─── Work → Edition → Copy ─────────────────────────────────────────────────
+
+model Work {
+  id                String   @id @default(cuid())
+  categoryId        String
+  title             String
+  sortTitle         String
+  slug              String   @unique
+  year              Int?
+  description       String?
+  cover             String? // /uploads/... path
+  attributes        String   @default("{}") // JSON, keyed by field key
+  rating            Int? // 1-5
+  notes             String?
+  favourite         Boolean  @default(false)
+  status            String? // backlog | playing | finished | abandoned | not-interested
+  hoursOffset       Float    @default(0) // hours played before using this app, or elsewhere
+  achievementsDone  Int?
+  achievementsTotal Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  category      Category        @relation(fields: [categoryId], references: [id])
+  editions      Edition[]
+  relationsFrom WorkRelation[]  @relation("RelationFrom")
+  relationsTo   WorkRelation[]  @relation("RelationTo")
+  seriesEntries SeriesEntry[]
+  activities    Activity[]
+  wishlist      WishlistItem[]
+  includedIn    EditionContent[]
+
+  @@index([categoryId])
+  @@index([sortTitle])
+}
+
+// "from" is <type> of "to", e.g. Barbarian Invasion is an expansion of Rome: Total War.
+model WorkRelation {
+  id     String @id @default(cuid())
+  fromId String
+  toId   String
+  type   String // expansion | dlc | remaster | remake | sequel | season | spin-off | soundtrack | adaptation
+
+  from Work @relation("RelationFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to   Work @relation("RelationTo", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId, type])
+}
+
+model Edition {
+  id              String   @id @default(cuid())
+  workId          String
+  name            String
+  isDefault       Boolean  @default(false) // the hidden "Standard" edition for categories without editions
+  releaseDate     String? // free text: "2004", "2004-09-22"
+  barcode         String?
+  isbn            String?
+  catalogueNumber String?
+  cover           String?
+  attributes      String   @default("{}")
+  createdAt       DateTime @default(now())
+
+  work     Work             @relation(fields: [workId], references: [id], onDelete: Cascade)
+  copies   Copy[]
+  contents EditionContent[]
+  wishlist WishlistItem[]
+
+  @@index([workId])
+  @@index([barcode])
+  @@index([isbn])
+}
+
+// What an edition includes besides its own work, e.g. Gold Edition → Barbarian Invasion.
+model EditionContent {
+  id        String @id @default(cuid())
+  editionId String
+  workId    String
+
+  edition Edition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  work    Work    @relation(fields: [workId], references: [id], onDelete: Cascade)
+
+  @@unique([editionId, workId])
+}
+
+model Copy {
+  id           String    @id @default(cuid())
+  editionId    String
+  formatId     String?
+  platformId   String?
+  storefrontId String?
+  locationId   String?
+  condition    String? // mint | very-good | good | fair | poor
+  state        String    @default("owned") // owned | sold | given-away | lost
+  acquiredOn   DateTime?
+  price        Int? // minor units (pence)
+  source       String? // where it came from
+  notes        String?
+  photos       String    @default("[]") // JSON string[]
+  attributes   String    @default("{}")
+  // Synced from an outside service (currently Steam)
+  externalSource String?
+  externalId     String?
+  syncedMinutes  Int?
+  lastPlayedAt   DateTime?
+  missingFromSource Boolean @default(false)
+  createdAt    DateTime  @default(now())
+
+  edition    Edition     @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  format     Format?     @relation(fields: [formatId], references: [id], onDelete: SetNull)
+  platform   Platform?   @relation(fields: [platformId], references: [id], onDelete: SetNull)
+  storefront Storefront? @relation(fields: [storefrontId], references: [id], onDelete: SetNull)
+  location   Location?   @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  loans      Loan[]
+  activities Activity[]
+
+  @@index([editionId])
+  @@index([externalSource, externalId])
+}
+
+// ─── Lookup lists ──────────────────────────────────────────────────────────
+// `categories` is a JSON array of category ids the entry applies to; [] = none chosen yet.
+
+model Platform {
+  id         String @id @default(cuid())
+  name       String @unique
+  position   Int    @default(0)
+  categories String @default("[]")
+  copies     Copy[]
+  wishlist   WishlistItem[]
+}
+
+model Storefront {
+  id         String @id @default(cuid())
+  name       String @unique
+  position   Int    @default(0)
+  categories String @default("[]")
+  copies     Copy[]
+  wishlist   WishlistItem[]
+}
+
+model Format {
+  id         String  @id @default(cuid())
+  name       String  @unique
+  position   Int     @default(0)
+  categories String  @default("[]")
+  physical   Boolean @default(true)
+  copies     Copy[]
+  wishlist   WishlistItem[]
+}
+
+model Location {
+  id       String @id @default(cuid())
+  name     String @unique
+  position Int    @default(0)
+  copies   Copy[]
+}
+
+// ─── Series, wishlist, activity, loans ─────────────────────────────────────
+
+model Series {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  entries SeriesEntry[]
+}
+
+model SeriesEntry {
+  id       String  @id @default(cuid())
+  seriesId String
+  workId   String
+  position Int
+  label    String? // e.g. "Episode IV", "Book 2"
+
+  series Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  work   Work   @relation(fields: [workId], references: [id], onDelete: Cascade)
+
+  @@unique([seriesId, workId])
+  @@index([seriesId, position])
+}
+
+model WishlistItem {
+  id           String    @id @default(cuid())
+  workId       String
+  editionId    String?
+  platformId   String?
+  storefrontId String?
+  formatId     String?
+  priority     Int       @default(2) // 1 high, 2 medium, 3 low
+  maxPrice     Int? // minor units
+  note         String?
+  createdAt    DateTime  @default(now())
+  fulfilledAt  DateTime?
+
+  work       Work        @relation(fields: [workId], references: [id], onDelete: Cascade)
+  edition    Edition?    @relation(fields: [editionId], references: [id], onDelete: SetNull)
+  platform   Platform?   @relation(fields: [platformId], references: [id], onDelete: SetNull)
+  storefront Storefront? @relation(fields: [storefrontId], references: [id], onDelete: SetNull)
+  format     Format?     @relation(fields: [formatId], references: [id], onDelete: SetNull)
+
+  @@index([workId])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  workId    String
+  copyId    String?
+  date      DateTime @default(now())
+  minutes   Int?
+  note      String?
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  work Work  @relation(fields: [workId], references: [id], onDelete: Cascade)
+  copy Copy? @relation(fields: [copyId], references: [id], onDelete: SetNull)
+
+  @@index([workId])
+  @@index([date])
+}
+
+model Loan {
+  id         String    @id @default(cuid())
+  copyId     String
+  borrower   String
+  lentOn     DateTime  @default(now())
+  dueOn      DateTime?
+  returnedOn DateTime?
+  note       String?
+
+  copy Copy @relation(fields: [copyId], references: [id], onDelete: Cascade)
+
+  @@index([copyId])
+}
+
+// ─── Steam sync ────────────────────────────────────────────────────────────
+
+model SteamGame {
+  appId        Int       @id
+  name         String
+  minutes      Int       @default(0)
+  lastPlayedAt DateTime?
+  status       String    @default("pending") // pending | matched | ignored
+  copyId       String? // the Steam copy it is matched to
+  missing      Boolean   @default(false) // no longer returned by Steam
+  firstSeen    DateTime  @default(now())
+  lastSeen     DateTime  @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String
+}

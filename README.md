@@ -1,0 +1,174 @@
+# Shelfwise
+
+A home catalogue of everything you own, and everything you'd like to: video games, board games, films and TV, music and books to start with, plus any categories you make yourself (keyrings, tools, furniture, trophies, clothing…).
+
+It runs on one always-on machine, such as a Raspberry Pi, and you use it from any device on your home network or over Tailscale. Anyone who can reach it can browse; adding or changing anything needs a single password.
+
+## How things are organised
+
+Everything is stored in three layers, so the same thing owned several ways stays one item:
+
+| Layer | What it is | Example |
+|---|---|---|
+| **Item** | The thing itself | Rome: Total War |
+| **Edition** | A particular release | Gold Edition, 4K Blu-ray, 2nd edition hardback |
+| **Copy** | One you own | on Steam; on GOG; boxed disc in the living room |
+
+Categories that don't need editions (keyrings, tools…) hide that layer, so they're just item → copies.
+
+On top of that:
+
+- **Wishlist.** Want something you don't own, or a different version of something you do (own it on Steam, want it on PlayStation). Adding a matching copy ticks the wish off; "I bought it" turns a wish into a copy in one step.
+- **Series.** Franchises in play or watch order. Things you don't own show as gaps, with one click to wish for them. One franchise can have both a release-order and a story-order series.
+- **Links.** DLC, expansions, remasters, remakes, sequels, seasons, soundtracks. If an edition includes another item (a Gold Edition's expansion, a box set's films), owning the edition counts as owning those too.
+- **Progress and activity.** Not started / in progress / finished / abandoned, a dated log of each time you played, watched, read or listened, and hours played (from the log and from Steam).
+- **Loans.** Who has what, since when, and when it's due back.
+- **Your own categories and fields.** Settings → Categories. Fields can be text, numbers, dates, money, yes/no, pick-lists or tags, recorded per item, per edition or per copy. Renaming a field or an option never loses data; deleting a field archives it and its values come back if you restore it.
+
+## Installing on a Raspberry Pi
+
+You need Node.js 20.9 or newer (`node --version`). On Raspberry Pi OS Trixie, `sudo apt install nodejs npm` is new enough. On Bookworm, install Node from NodeSource instead.
+
+```bash
+mkdir -p ~/code && cd ~/code
+git clone <this repository's URL> shelfwise
+cd shelfwise
+nano .env          # see "Settings" below; at least SHELFWISE_DATA_DIR and SHELFWISE_PASSWORD
+npm run setup      # install, create the database, build (a few minutes on a Pi)
+```
+
+A minimal `.env`:
+
+```
+SHELFWISE_DATA_DIR=~/data/shelfwise
+SHELFWISE_PASSWORD=choose-something
+```
+
+The build needs about 1–1.5 GB of memory; any Pi with 2 GB or more is fine.
+
+### Run it as a service
+
+```bash
+sed -e "s|/home/YOUR_USER/code/shelfwise|$PWD|" -e "s/YOUR_USER/$USER/g" \
+  deploy/shelfwise.service | sudo tee /etc/systemd/system/shelfwise.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now shelfwise
+systemctl status shelfwise
+```
+
+It's then at **http://node1:2666** (use your Pi's name) from your home network and from any device on your Tailscale network. Logs: `journalctl -u shelfwise -f`.
+
+### Updating
+
+```bash
+cd ~/code/shelfwise
+git pull
+npm run setup
+sudo systemctl restart shelfwise
+```
+
+`npm run setup` applies any database changes; your data folder is never touched by git.
+
+## Editing and the password
+
+Without signing in you can browse, search and filter everything except your private notes and what you paid. Signing in (the **This device** card at the top of Settings, or automatically when you try to change something) lets that device add and change things, and it stays signed in for a year. Changing `SHELFWISE_PASSWORD` signs every device out. If no password is set, anyone can edit, which is handy on your own computer but not on the Pi.
+
+## Online lookups
+
+When adding something, a "Look it up" box can fill in the title, year, details and cover:
+
+| Source | For | Setup |
+|---|---|---|
+| Steam Store | Video games | Nothing |
+| MusicBrainz + Cover Art Archive | Music: search by artist/album, or type the barcode | Nothing (optionally `LOOKUP_CONTACT`, see below) |
+| Open Library | Books: search by title/author, or type the ISBN | Nothing |
+| TMDB | Films and TV | A free account at themoviedb.org → Settings → API, then `TMDB_API_KEY` in `.env` |
+
+Lookups run from the Pi, not your browser, and covers are saved into your data folder. Lookup sources you haven't set up simply don't appear. Films on DVD/Blu-ray can't be looked up by barcode, because TMDB has no barcode search; search by title instead.
+
+A phone camera can't scan barcodes here, because browsers only allow the camera on HTTPS sites. Typing the number works, and so does a cheap USB or Bluetooth barcode scanner, which acts as a keyboard.
+
+*This product uses the TMDB API but is not endorsed or certified by TMDB.*
+
+## Steam library sync
+
+1. Get a free Web API key at steamcommunity.com/dev/apikey (your account needs at least one purchase).
+2. Find your 17-digit Steam ID (starts 7656…) on your Steam account details page.
+3. Add `STEAM_API_KEY` and `STEAM_ID` to `.env`, then `sudo systemctl restart shelfwise`.
+4. Settings → Online sources → **Sync now**.
+
+New games land in the **Steam inbox** (the tray icon in the header), each with a suggested match where one looks likely. Confirm, match to something else, add as new (with its cover), or ignore (tools, soundtracks, betas). You can also accept every suggestion, or add every unmatched game, at once. Later syncs add newly bought games to the inbox and update playtime and last played on matched copies. Nothing is ever deleted: a game Steam stops listing (a refund, say) is flagged on its copy.
+
+If the first sync finds no games, set your Steam profile's "Game details" privacy to Public.
+
+To sync daily, install the timer too:
+
+```bash
+for f in shelfwise-steam-sync.service shelfwise-steam-sync.timer; do
+  sed -e "s|/home/YOUR_USER/code/shelfwise|$PWD|" -e "s/YOUR_USER/$USER/g" deploy/$f | sudo tee /etc/systemd/system/$f
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now shelfwise-steam-sync.timer
+systemctl list-timers shelfwise-steam-sync.timer
+```
+
+## Importing from a spreadsheet
+
+Settings → Data. Pick a category, download its template, fill it in (or rename your own columns to match), save as CSV and import. "Check it first" shows what would be added and lists any problem rows without saving anything.
+
+- Rows with the same title and year become copies of one item; an **Edition** column groups them into editions.
+- **Owned**: `yes` adds a copy, `want` adds a wish, `sold`/`given away`/`lost` keeps the record, `no` or blank just adds the item.
+- Pick-lists match by label; several values or tags go in one cell separated by `;`.
+- Dates can be `2024-03-31` or `31/03/2024`. Stores, platforms, formats and locations that don't exist yet are created.
+
+## Backups
+
+**From the app:** Settings → Data → *Download full backup (.zip)*. It contains a snapshot of the database, one readable JSON file per item (with its editions, copies, loans, activity, wishlist and links), your categories and series, and every photo.
+
+**On a schedule:** `npm run backup -- <folder>` writes the same thing unzipped, and only rewrites files that changed, so the folder can live in OneDrive, Dropbox or a git repository. For example, nightly with `crontab -e`:
+
+```
+15 3 * * * cd ~/code/shelfwise && npm run --silent backup -- ~/backups/shelfwise
+```
+
+(or set `SHELFWISE_BACKUP_DIR` and run `npm run backup`). The backup folder must be outside the data folder.
+
+**Restoring:** stop the service, copy `shelfwise.db` from a backup into your data folder and the `uploads` folder next to it, then start the service again.
+
+## Settings
+
+All in `.env` in the project folder:
+
+| Setting | What it does | Default |
+|---|---|---|
+| `SHELFWISE_DATA_DIR` | Where the database and photos live. `~` means your home folder. | `./data` |
+| `SHELFWISE_PASSWORD` | The password for making changes. | none (anyone can edit) |
+| `SHELFWISE_CURRENCY` | Currency for prices, e.g. `GBP`, `EUR`, `USD`. | `GBP` |
+| `SHELFWISE_PORT` | Port the Steam sync timer talks to; match it to the service. | `2666` |
+| `SHELFWISE_BACKUP_DIR` | Default folder for `npm run backup`. | none |
+| `TMDB_API_KEY` | Switches on film and TV lookups (the API key or the read access token). | none |
+| `STEAM_API_KEY`, `STEAM_ID` | Switch on the Steam library sync. | none |
+| `LOOKUP_CONTACT` | Optional contact text sent to MusicBrainz, which asks apps to identify themselves. Nothing personal is sent unless you put it here. | none |
+| `DATABASE_URL` | Only for running migrations against a different database file. | the data folder's `shelfwise.db` |
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run setup` | Install, apply database changes and build (first install and updates) |
+| `npm run dev` | Development server with live reload |
+| `npm run start` | Run the built app |
+| `npm run backup -- <folder>` | Back up to a folder |
+| `npm run sync:steam` | Ask the running Shelfwise to sync Steam (what the timer runs) |
+| `npm run typecheck`, `npm run lint` | Checks |
+| `npm run db:migrate` | Apply database changes only |
+
+## Developing
+
+```bash
+npm install
+npx prisma migrate deploy   # creates ./data/shelfwise.db
+npm run dev                 # http://localhost:3000
+```
+
+Built with Next.js, Prisma and SQLite. Built-in categories and their fields are defined in `src/lib/kinds.ts`; online lookups live in `src/lib/lookup/` behind a small provider interface, so new sources (for example IGDB or BoardGameGeek) can be added later.
