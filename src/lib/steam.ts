@@ -142,6 +142,17 @@ function wordSet(s: string, stripEditionWords: boolean): Set<string> {
   return set;
 }
 
+const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12, xiii: 13 };
+/**
+ * The numbers in a title (digits, or Roman numerals after the first word), as one
+ * sorted string: "Call of Duty: Black Ops III" → "3", "Civilization VI" → "6".
+ */
+function numbersIn(s: string): string {
+  const words = normaliseTitle(s).split(" ");
+  const found = words.flatMap((w, i) => (/^\d+$/.test(w) ? [Number(w)] : i > 0 && ROMAN[w] ? [ROMAN[w]] : []));
+  return [...new Set(found)].sort((x, y) => x - y).join(",");
+}
+
 function dice(a: Set<string>, b: Set<string>): number {
   if (!a.size || !b.size) return 0;
   let shared = 0;
@@ -156,6 +167,8 @@ function dice(a: Set<string>, b: Set<string>): number {
  */
 export function titleSimilarity(a: string, b: string): number {
   if (a === b || normaliseTitle(a) === normaliseTitle(b)) return 1;
+  // Different numbers mean a different game: Black Ops II isn't Black Ops III, FIFA 21 isn't FIFA 22
+  if (numbersIn(a) !== numbersIn(b)) return 0;
   const full = dice(wordSet(a, false), wordSet(b, false));
   const core = dice(wordSet(a, true), wordSet(b, true));
   return Math.max(full, core * 0.95);
@@ -193,6 +206,14 @@ function candidates<T extends Matchable>(name: string, works: T[]): T[] {
 }
 
 /**
+ * How alike a title must be to be suggested (and so accepted by "Accept suggestions").
+ * 95% means the same title, or the same apart from words like Edition, GOTY or
+ * Remastered. Anything looser suggested wrong games ("Black Ops III" for
+ * "Black Ops II Multiplayer"); those can still be matched by hand.
+ */
+export const MATCH_THRESHOLD = 0.95;
+
+/**
  * Best existing video game (and edition) for a Steam title, if one is close enough.
  * Similarity is by shared words, so only works sharing a word with the title are scored.
  */
@@ -213,7 +234,7 @@ export function suggestMatch<T extends Matchable>(name: string, works: T[], acce
     }
     if (!best || score > best.score) best = { workId: w.id, title: w.title, slug: w.slug, editionId: edition?.id ?? null, editionName: edition?.name ?? null, score };
   }
-  return best && best.score >= 0.6 ? best : null;
+  return best && best.score >= MATCH_THRESHOLD ? best : null;
 }
 
 // ─── Inbox actions ─────────────────────────────────────────────────────────
@@ -260,9 +281,7 @@ export async function matchSteamGame(appId: number, workId: string, editionId?: 
   });
   await prisma.steamGame.update({ where: { appId }, data: { status: "matched", copyId: copy.id } });
   await fulfilWishes(prisma, workId, copy);
-  // Played on Steam but no progress set yet: call it in progress
-  const work = await prisma.work.findUnique({ where: { id: workId } });
-  if (work && !work.status && game.minutes > 0) await prisma.work.update({ where: { id: workId }, data: { status: "playing" } });
+  // Progress is left as it is: owning a game on Steam doesn't say whether you're playing it
   return copy;
 }
 
@@ -282,7 +301,8 @@ export async function createFromSteam(appId: number, { withCover = true } = {}) 
       sortTitle: sortTitleFor(title),
       slug: await uniqueSlug(prisma, title, null),
       cover,
-      status: game.minutes > 0 ? "playing" : "backlog",
+      // No progress until you set one: time played on Steam doesn't say whether it's on the go
+      status: null,
       editions: { create: { name: "Standard", isDefault: true } },
     },
   });

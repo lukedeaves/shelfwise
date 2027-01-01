@@ -102,7 +102,7 @@ A phone camera can't scan barcodes here, because browsers only allow the camera 
 3. Add `STEAM_API_KEY` and `STEAM_ID` to `.env`, then `sudo systemctl restart shelfwise`.
 4. Settings → Online sources → **Sync now**.
 
-New games land in the **Inbox** (the tray icon in the header), each with a suggested match where one looks likely. Confirm, match to something else, add as new (with its cover), or ignore (tools, soundtracks, betas). You can also accept every suggestion, or add every unmatched game, at once. Later syncs add newly bought games to the inbox and update playtime and last played on matched copies. Nothing is ever deleted: a game Steam stops listing (a refund, say) is flagged on its copy.
+New games land in the **Inbox** (the tray icon in the header), each with a suggested match where one looks likely. Confirm, match to something else, add as new (with its cover), or ignore (tools, soundtracks, betas). You can also accept every suggestion, or add every unmatched game, at once. A match is only suggested when the titles are the same, or the same apart from words like Edition, GOTY or Remastered, and never when their numbers differ (Black Ops II isn't Black Ops III); anything else you can still match by hand. Games from Steam don't get a progress: time played on Steam doesn't say whether you're still playing, so set Playing, Finished and so on yourself. Later syncs add newly bought games to the inbox and update playtime and last played on matched copies. Nothing is ever deleted: a game Steam stops listing (a refund, say) is flagged on its copy.
 
 If the first sync finds no games, set your Steam profile's "Game details" privacy to Public.
 
