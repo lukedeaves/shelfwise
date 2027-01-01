@@ -7,7 +7,7 @@ import type { CategoryInfo } from "@/lib/types";
 import type { FieldDef, FieldOption } from "@/lib/fields";
 import { FIELD_TYPES } from "@/lib/fields";
 import { useApi } from "@/components/use-api";
-import { Modal } from "@/components/modal";
+import { Modal } from "home-design";
 import { Button, Card, Checkbox, ErrorText, FormField, IconButton, Input, Select, Tag } from "@/components/ui";
 import { FieldGrid } from "@/components/forms/field-input";
 import { CATEGORY_ICONS, CategoryIcon } from "@/lib/icons";

@@ -15,7 +15,8 @@
     "db:migrate": "prisma migrate deploy",
     "setup": "npm ci && prisma migrate deploy && next build",
     "backup": "node scripts/backup.mjs",
-    "sync:steam": "node scripts/sync-steam.mjs"
+    "sync:steam": "node scripts/sync-steam.mjs",
+    "design:refresh": "rm -rf node_modules/home-design && npm install"
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",
@@ -24,6 +25,7 @@
     "clsx": "^2.1.1",
     "dotenv": "^17.4.2",
     "fflate": "^0.8.4",
+    "home-design": "file:../home-design",
     "lucide-react": "^1.21.0",
     "next": "16.2.9",
     "prisma": "^7.8.0",

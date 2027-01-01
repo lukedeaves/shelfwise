@@ -8,6 +8,7 @@ import { forCategory } from "@/lib/types";
 import { PLAY_STATUSES, statusLabel } from "@/lib/kinds";
 import { isFilterable } from "@/lib/fields";
 import { cn } from "@/lib/utils";
+import { ListControls, SortSelect, ViewToggle } from "home-design";
 
 const selectClass =
   "h-8 rounded-full border border-line bg-surface pl-3 pr-7 text-xs font-medium text-fg-2 hover:border-line-strong focus:border-accent focus:outline-none data-[active=true]:border-accent data-[active=true]:bg-accent-soft data-[active=true]:text-accent";
@@ -201,37 +202,29 @@ export function LibraryFilters({ query, autoFocus }: { query: LibraryQuery; auto
         </button>
       )}
 
-      <div className="ml-auto flex items-center gap-2">
-        <select aria-label="Sort" className={selectClass} value={query.sort} onChange={(e) => go({ sort: e.target.value === "title" ? null : e.target.value })}>
-          <option value="title">A–Z</option>
-          <option value="added">Recently added</option>
-          <option value="played">Recently active</option>
-          <option value="year">Newest release</option>
-          <option value="rating">Highest rated</option>
-          <option value="hours">Most hours</option>
-        </select>
-        <div className="flex rounded-full border border-line bg-surface p-0.5">
-          {(
-            [
-              ["grid", LayoutGrid, "Covers"],
-              ["table", Table2, "Table"],
-              ["list", List, "List: every copy"],
-            ] as const
-          ).map(([v, Icon, label]) => (
-            <button
-              key={v}
-              type="button"
-              title={label}
-              aria-label={label}
-              aria-pressed={query.view === v}
-              onClick={() => go({ view: v === "grid" ? null : v })}
-              className={cn("flex h-7 w-7 items-center justify-center rounded-full", query.view === v ? "bg-accent-soft text-accent" : "text-fg-3 hover:text-fg")}
-            >
-              <Icon className="h-3.5 w-3.5" />
-            </button>
-          ))}
-        </div>
-      </div>
+      <ListControls>
+        <SortSelect
+          value={query.sort}
+          onChange={(v) => go({ sort: v === "title" ? null : v })}
+          options={[
+            { value: "title", label: "A–Z" },
+            { value: "added", label: "Recently added" },
+            { value: "played", label: "Recently active" },
+            { value: "year", label: "Newest release" },
+            { value: "rating", label: "Highest rated" },
+            { value: "hours", label: "Most hours" },
+          ]}
+        />
+        <ViewToggle
+          value={query.view}
+          onChange={(v) => go({ view: v === "grid" ? null : v })}
+          options={[
+            { value: "grid", label: "Covers", icon: <LayoutGrid /> },
+            { value: "table", label: "Table", icon: <Table2 /> },
+            { value: "list", label: "List: every copy", icon: <List /> },
+          ]}
+        />
+      </ListControls>
     </div>
   );
 }

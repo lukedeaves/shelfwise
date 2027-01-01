@@ -8,7 +8,7 @@ import { activeFields } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { useEditor } from "@/components/auth/editor-context";
 import { useApi } from "@/components/use-api";
-import { Modal } from "@/components/modal";
+import { Modal } from "home-design";
 import { Button, Card, Checkbox, EmptyState, ErrorText, FormField, IconButton, Input, Select, Tag } from "@/components/ui";
 import { CopyFields, copyPayload, emptyCopy, type CopyDraft } from "@/components/forms/copy-fields";
 import { FieldGrid } from "@/components/forms/field-input";

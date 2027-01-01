@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, EyeOff, Link2, Loader2, Plus, RefreshCw, Undo2 } from "lucide-react";
 import type { InboxGame } from "@/lib/steam-inbox";
 import { useApi } from "@/components/use-api";
-import { Modal } from "@/components/modal";
+import { Modal } from "home-design";
 import { Button, ErrorText, Tag } from "@/components/ui";
 import { WorkPicker } from "@/components/forms/work-picker";
 import { formatHours, relativeDay } from "@/lib/utils";

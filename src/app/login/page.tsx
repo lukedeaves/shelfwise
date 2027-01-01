@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { isEditor } from "@/lib/auth";
-import { LoginForm } from "./login-form";
+import { LoginForm, ShelfwiseLogo } from "home-design";
 
 export const dynamic = "force-dynamic";
 
@@ -12,5 +12,5 @@ function safeNext(next: string | undefined): string {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = safeNext((await searchParams).next);
   if (await isEditor()) redirect(next);
-  return <LoginForm next={next} />;
+  return <LoginForm next={next} noun="Shelfwise" logo={<ShelfwiseLogo />} />;
 }

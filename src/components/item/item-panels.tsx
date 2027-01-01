@@ -8,7 +8,7 @@ import { forCategory } from "@/lib/types";
 import { useApp } from "@/components/app-context";
 import { useEditor } from "@/components/auth/editor-context";
 import { useApi } from "@/components/use-api";
-import { Modal } from "@/components/modal";
+import { Modal } from "home-design";
 import { Button, Card, Checkbox, ErrorText, FormField, IconButton, Input, Select, Textarea, buttonClass } from "@/components/ui";
 import { MoneyInput } from "@/components/forms/field-input";
 import { WorkPicker } from "@/components/forms/work-picker";

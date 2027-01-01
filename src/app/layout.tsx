@@ -3,7 +3,7 @@ import { Fraunces, Inter } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { Header } from "@/components/layout/header";
-import { ThemeProvider, themeScript } from "@/components/layout/theme";
+import { ThemeProvider, themeScript } from "home-design";
 import { EditorProvider } from "@/components/auth/editor-context";
 import { AppProvider } from "@/components/app-context";
 import { isEditor } from "@/lib/auth";
@@ -42,12 +42,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en-GB" className={`${inter.variable} ${fraunces.variable}`} suppressHydrationWarning>
       <head>
         <Script id="theme" strategy="beforeInteractive">
-          {themeScript}
+          {themeScript("shelfwise-theme")}
         </Script>
       </head>
       <body className="min-h-screen font-sans">
         <div className="app-backdrop pointer-events-none fixed inset-0 -z-10" aria-hidden="true" />
-        <ThemeProvider>
+        <ThemeProvider storageKey="shelfwise-theme">
           <EditorProvider isEditor={editor}>
             <AppProvider
               value={{

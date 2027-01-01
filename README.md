@@ -31,6 +31,7 @@ You need Node.js 20.9 or newer (`node --version`). On Raspberry Pi OS Trixie, `s
 
 ```bash
 mkdir -p ~/code && cd ~/code
+git clone https://github.com/lukedeaves/home-design   # the shared look, used by all the home apps
 git clone <this repository's URL> shelfwise
 cd shelfwise
 nano .env          # see "Settings" below; at least SHELFWISE_DATA_DIR and SHELFWISE_PASSWORD
@@ -57,6 +58,8 @@ systemctl status shelfwise
 ```
 
 It's then at **http://node1:2666** (use your Pi's name) from your home network and from any device on your Tailscale network. Logs: `journalctl -u shelfwise -f`.
+
+**Shared look:** the app uses [home-design](https://github.com/lukedeaves/home-design), which must be cloned next to it (for example `~/code/home-design` beside `~/code/shelfwise`). `npm run setup` copies it in. After updating home-design, run `npm run design:refresh` (or `npm run setup` on the Pi).
 
 ### Updating
 

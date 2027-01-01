@@ -305,17 +305,6 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
   return <p className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">{children}</p>;
 }
 
-// ─── Small stat tile ───────────────────────────────────────────────────────
+// ─── Small stat tile (shared) ─────────────────────────────────────────────
 
-export function Stat({ label, value, hint, icon: Icon }: { label: string; value: React.ReactNode; hint?: React.ReactNode; icon?: LucideIcon }) {
-  return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3 shadow-card">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg-3">
-        {Icon && <Icon className="h-3.5 w-3.5" />}
-        {label}
-      </div>
-      <div className="tabular mt-1 font-display text-2xl font-semibold text-fg">{value}</div>
-      {hint && <div className="text-xs text-fg-3">{hint}</div>}
-    </div>
-  );
-}
+export { Stat } from "home-design";

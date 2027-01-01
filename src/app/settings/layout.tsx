@@ -1,6 +1,6 @@
 import { PageTitle } from "@/components/ui";
 import { SettingsNav } from "@/components/settings/settings-nav";
-import { DeviceCard } from "@/components/settings/device-card";
+import { DeviceCard } from "home-design";
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   return (

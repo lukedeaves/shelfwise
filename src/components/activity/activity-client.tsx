@@ -6,7 +6,7 @@ import type { WorkDetail, WorkRef } from "@/lib/collection";
 import { useApp } from "@/components/app-context";
 import { useEditor } from "@/components/auth/editor-context";
 import { useApi } from "@/components/use-api";
-import { Modal } from "@/components/modal";
+import { Modal } from "home-design";
 import { Button, IconButton } from "@/components/ui";
 import { WorkPicker } from "@/components/forms/work-picker";
 import { ActivityModal } from "@/components/item/item-panels";

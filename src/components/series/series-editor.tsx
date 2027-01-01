@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, GripVertical, Pencil, Plus, Trash2, X } from "lucid
 import type { SeriesView } from "@/lib/collection";
 import { useApp } from "@/components/app-context";
 import { useApi } from "@/components/use-api";
-import { Modal } from "@/components/modal";
+import { Modal } from "home-design";
 import { Button, Card, ErrorText, FormField, IconButton, Input, Textarea } from "@/components/ui";
 import { WorkPicker } from "@/components/forms/work-picker";
 import { Cover } from "@/components/covers/cover";

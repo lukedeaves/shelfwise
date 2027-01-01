@@ -37,6 +37,11 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           visible.length > 0 ? (
             <>
               <BacklogPicker categorySlug={query.cat} />
+              {editor && (
+                <LinkButton href="/items/new" variant="ghost">
+                  <Plus /> Add
+                </LinkButton>
+              )}
             </>
           ) : undefined
         }
@@ -75,14 +80,14 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           {inProgress.length > 0 && (
             <section className="mb-10">
               <h2 className="mb-3 font-display text-xl font-semibold">Currently on the go</h2>
-              <div className="shelf-scroll -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
+              <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]">
                 {inProgress.map((w) => {
                   const c = catById.get(w.categoryId);
                   return (
                     <Link
                       key={w.id}
                       href={`/items/${w.slug}`}
-                      className="group flex w-72 shrink-0 items-center gap-3 rounded-xl border border-line bg-surface p-2.5 shadow-card transition-colors hover:border-line-strong"
+                      className="group flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface p-2.5 shadow-card transition-colors hover:border-line-strong"
                       style={categoryStyle(c?.color)}
                     >
                       <div className="w-14 shrink-0">
@@ -129,7 +134,7 @@ function CategorySwitcher({ categories, works, query }: { categories: CategoryIn
   works.forEach((w) => counts.set(w.categoryId, (counts.get(w.categoryId) ?? 0) + 1));
   const shown = categories.filter((c) => (counts.get(c.id) ?? 0) > 0 || c.slug === query.cat);
   return (
-    <nav className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" aria-label="Categories">
+    <nav className="mb-5 flex flex-wrap gap-2" aria-label="Categories">
       <Link
         href={libraryHref(query, { cat: null })}
         className={cn(

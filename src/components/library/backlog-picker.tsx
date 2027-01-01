@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Dices, RefreshCw } from "lucide-react";
 import type { WorkRef } from "@/lib/collection";
 import { useApp } from "@/components/app-context";
-import { Modal } from "@/components/modal";
+import { Modal } from "home-design";
 import { Button, buttonClass } from "@/components/ui";
 import { Cover } from "@/components/covers/cover";
 

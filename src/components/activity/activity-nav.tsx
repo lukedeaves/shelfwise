@@ -1,6 +1,6 @@
 "use client";
 import { Activity, BarChart3 } from "lucide-react";
-import { SubNav } from "@/components/layout/sub-nav";
+import { SubNav } from "home-design";
 
 /** Activity | Stats */
 export function ActivityNav() {

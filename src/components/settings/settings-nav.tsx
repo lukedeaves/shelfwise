@@ -1,6 +1,6 @@
 "use client";
 import { Database, Globe, List, Shapes } from "lucide-react";
-import { SubNav } from "@/components/layout/sub-nav";
+import { SubNav } from "home-design";
 
 export function SettingsNav() {
   return (
