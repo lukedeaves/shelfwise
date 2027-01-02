@@ -16,7 +16,7 @@ import { WorkPicker } from "@/components/forms/work-picker";
 import { Cover } from "@/components/covers/cover";
 import { CONDITIONS, COPY_STATES } from "@/lib/kinds";
 import { formatFieldValue, formatMoney, type Attributes } from "@/lib/fields";
-import { formatHours, relativeDay, toDateInput } from "@/lib/utils";
+import { cn, formatHours, relativeDay, toDateInput } from "@/lib/utils";
 
 type Edition = WorkDetail["editions"][number];
 type Copy = Edition["copies"][number];
@@ -55,27 +55,32 @@ export function CopiesSection({ work, category }: { work: WorkDetail; category: 
       }
       bodyClassName="p-0"
     >
-      {work.includedIn.some((i) => i.owned) && (
-        <div className="border-b border-line bg-good-soft/50 px-4 py-2.5 text-sm">
+      {/* Part of another item (included in its edition): always shown, since it's left out of the library */}
+      {work.includedIn.some((i) => i.work.id !== work.id) && (
+        <div className={cn("border-b border-line px-4 py-2.5 text-sm", work.includedIn.some((i) => i.owned) ? "bg-good-soft/50" : "bg-surface-2")}>
           {work.includedIn
-            .filter((i) => i.owned)
+            .filter((i) => i.work.id !== work.id)
             .map((i) => (
               <p key={i.work.id + i.editionName}>
-                Owned as part of{" "}
+                {i.owned ? "Owned as part of" : "Part of"}{" "}
                 <Link className="font-medium underline-offset-2 hover:underline" href={`/items/${i.work.slug}`}>
                   {i.work.title}
                   {!i.editionIsDefault && ` (${i.editionName})`}
                 </Link>
+                {!i.owned && <span className="text-fg-3"> · not owned yet</span>}
               </p>
             ))}
+          <p className="mt-0.5 text-xs text-fg-3">It&apos;s kept with that item rather than listed in the library on its own, and its play counts there.</p>
         </div>
       )}
 
       {visibleEditions.length === 0 || (owned === 0 && visibleEditions.every((e) => e.copies.length === 0 && e.contents.length === 0 && e.isDefault)) ? (
         <div className="p-4">
-          <EmptyState title="You don't own this yet">
-            {editor ? "Add a copy when you get it, or put it on your wishlist." : "Nothing recorded."}
-          </EmptyState>
+          {work.includedIn.some((i) => i.owned) ? (
+            <EmptyState title="No copies of its own">{editor ? "You own it through the edition above. Add a copy here only if you also have it separately." : "Owned through the edition above."}</EmptyState>
+          ) : (
+            <EmptyState title="You don't own this yet">{editor ? "Add a copy when you get it, or put it on your wishlist." : "Nothing recorded."}</EmptyState>
+          )}
         </div>
       ) : (
         <div className="divide-y divide-line">
@@ -85,8 +90,7 @@ export function CopiesSection({ work, category }: { work: WorkDetail; category: 
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <h3 className="font-medium">{e.isDefault ? "Standard edition" : e.name}</h3>
                   {e.releaseDate && <span className="text-xs text-fg-3">{e.releaseDate}</span>}
-                  {(e.barcode || e.isbn) && <span className="tabular text-xs text-fg-3">{e.isbn ? `ISBN ${e.isbn}` : e.barcode}</span>}
-                  {e.catalogueNumber && <span className="text-xs text-fg-3">{e.catalogueNumber}</span>}
+                  {e.isbn && <span className="tabular text-xs text-fg-3">ISBN {e.isbn}</span>}
                   <EditionFields edition={e} category={category} />
                   {editor && (
                     <span className="ml-auto flex items-center">
@@ -187,6 +191,17 @@ function CopyRow({ copy, category, onEdit, onLend }: { copy: Copy; category: Cat
       )}
       {copy.missingFromSource && <Tag tone="bad" title="Steam no longer lists this game in your library">Not in Steam library</Tag>}
       {copy.syncedMinutes ? <span className="tabular text-xs text-fg-3">{formatHours(copy.syncedMinutes / 60)} on Steam</span> : null}
+      {copy.externalSource === "steam" && copy.externalId && (
+        <a
+          href={`https://store.steampowered.com/app/${encodeURIComponent(copy.externalId)}`}
+          target="_blank"
+          rel="noreferrer"
+          className="tabular text-xs text-fg-3 underline-offset-2 hover:text-accent hover:underline"
+          title="The Steam game this copy is linked to (opens its store page)"
+        >
+          Steam ID {copy.externalId}
+        </a>
+      )}
       <span className="text-xs text-fg-3">
         {[copy.acquiredOn ? `Got ${new Date(copy.acquiredOn).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : null, copy.price !== null ? formatMoney(copy.price, currency) : null, copy.source]
           .filter(Boolean)
@@ -303,9 +318,7 @@ function EditionModal({ workId, category, edition, onClose }: { workId: string; 
   const [d, setD] = useState({
     name: edition ? (edition.isDefault ? "" : edition.name) : "",
     releaseDate: edition?.releaseDate ?? "",
-    barcode: edition?.barcode ?? "",
     isbn: edition?.isbn ?? "",
-    catalogueNumber: edition?.catalogueNumber ?? "",
     attributes: (edition?.attributes ?? {}) as Attributes,
   });
   async function save() {
@@ -335,12 +348,11 @@ function EditionModal({ workId, category, edition, onClose }: { workId: string; 
           <FormField label="Released" htmlFor="ed-date">
             <Input id="ed-date" value={d.releaseDate} onChange={(e) => setD({ ...d, releaseDate: e.target.value })} placeholder="2004" />
           </FormField>
-          <FormField label={category.key === "book" ? "ISBN" : "Barcode"} htmlFor="ed-code">
-            <Input id="ed-code" inputMode="numeric" value={category.key === "book" ? d.isbn : d.barcode} onChange={(e) => setD(category.key === "book" ? { ...d, isbn: e.target.value } : { ...d, barcode: e.target.value })} />
-          </FormField>
-          <FormField label="Catalogue number" htmlFor="ed-cat">
-            <Input id="ed-cat" value={d.catalogueNumber} onChange={(e) => setD({ ...d, catalogueNumber: e.target.value })} />
-          </FormField>
+          {category.key === "book" && (
+            <FormField label="ISBN" htmlFor="ed-code">
+              <Input id="ed-code" inputMode="numeric" value={d.isbn} onChange={(e) => setD({ ...d, isbn: e.target.value })} />
+            </FormField>
+          )}
         </div>
         <FieldGrid fields={activeFields(category, "edition")} values={d.attributes} idPrefix="ed" onChange={(k, v) => setD({ ...d, attributes: { ...d.attributes, [k]: v } })} />
         <ErrorText>{error}</ErrorText>

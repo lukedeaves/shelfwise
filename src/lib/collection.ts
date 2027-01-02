@@ -38,6 +38,11 @@ export interface LibraryWork {
   copies: CopySummary[];
   /** Owned because it is included in an edition you own (e.g. an expansion in a Gold Edition). */
   ownedVia: string[];
+  /**
+   * Other items with an edition that includes this one. Such an item is part of them: it's
+   * left out of the library (search still finds it) and its play counts towards them.
+   */
+  partOf: string[];
   wanted: boolean;
   wantedPriority: number | null;
   hours: number;
@@ -106,22 +111,34 @@ export async function getLibrary({ includePrivate = true }: { includePrivate?: b
   const [works, totals] = await Promise.all([
     prisma.work.findMany({
       include: {
-        editions: { include: { copies: { include: copyInclude } } },
+        editions: { include: { copies: { include: copyInclude }, contents: { select: { workId: true } } } },
         wishlist: { where: { fulfilledAt: null }, select: { priority: true } },
-        includedIn: { include: { edition: { include: { work: { select: { title: true } }, copies: { where: { state: "owned" }, select: { id: true } } } } } },
+        includedIn: { include: { edition: { include: { work: { select: { id: true, title: true } }, copies: { where: { state: "owned" }, select: { id: true } } } } } },
       },
       orderBy: { sortTitle: "asc" },
     }),
     activityTotals(),
   ]);
 
+  // Each item's own play, before adding in what its editions include
+  const own = new Map(
+    works.map((w) => {
+      const t = totals.get(w.id);
+      const copies = w.editions.flatMap((e) => e.copies);
+      const synced = copies.reduce((s, c) => s + (c.syncedMinutes ?? 0), 0);
+      const dates = [t?.last, ...copies.map((c) => c.lastPlayedAt)].filter((d): d is Date => Boolean(d));
+      return [w.id, { hours: w.hoursOffset + ((t?.minutes ?? 0) + synced) / 60, last: dates.sort((a, b) => b.getTime() - a.getTime())[0] ?? null, count: t?.count ?? 0 }];
+    }),
+  );
+
   return works.map((w) => {
-    const t = totals.get(w.id);
+    const included = [...new Set(w.editions.flatMap((e) => e.contents.map((c) => c.workId)))].filter((id) => id !== w.id);
+    const stats = [w.id, ...included].map((id) => own.get(id)).filter((x) => x !== undefined);
+    const hours = stats.reduce((s, x) => s + x.hours, 0);
+    const last = stats.map((x) => x.last).filter((d): d is Date => Boolean(d)).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+    const activityCount = stats.reduce((s, x) => s + x.count, 0);
     const allCopies = w.editions.flatMap((e) => e.copies.map((c) => ({ row: c, edition: e })));
     const owned = allCopies.filter((c) => c.row.state === "owned");
-    const syncedMinutes = allCopies.reduce((s, c) => s + (c.row.syncedMinutes ?? 0), 0);
-    const lastSynced = allCopies.reduce<Date | null>((m, c) => (c.row.lastPlayedAt && (!m || c.row.lastPlayedAt > m) ? c.row.lastPlayedAt : m), null);
-    const last = [t?.last ?? null, lastSynced].filter(Boolean).sort((a, b) => b!.getTime() - a!.getTime())[0] ?? null;
     const attributes = parseAttributes(w.attributes);
     const editionAttributes = w.editions.map((e) => parseAttributes(e.attributes));
     const ownedVia = w.includedIn
@@ -132,7 +149,7 @@ export async function getLibrary({ includePrivate = true }: { includePrivate?: b
       w.description ?? "",
       includePrivate ? (w.notes ?? "") : "",
       ...Object.values(attributes).flat().map(String),
-      ...w.editions.flatMap((e) => [e.name, e.barcode ?? "", e.isbn ?? "", e.catalogueNumber ?? ""]),
+      ...w.editions.flatMap((e) => [e.name, e.isbn ?? ""]),
     ]
       .join(" \u0001 ")
       .toLowerCase();
@@ -151,11 +168,12 @@ export async function getLibrary({ includePrivate = true }: { includePrivate?: b
       editionAttributes,
       copies: owned.map((c) => copySummary(c.row, c.edition.name)),
       ownedVia,
+      partOf: [...new Set(w.includedIn.filter((ic) => ic.edition.work.id !== w.id).map((ic) => ic.edition.work.title))],
       wanted: w.wishlist.length > 0,
       wantedPriority: w.wishlist.length ? Math.min(...w.wishlist.map((x) => x.priority)) : null,
-      hours: w.hoursOffset + ((t?.minutes ?? 0) + syncedMinutes) / 60,
+      hours,
       lastActivity: last ? last.toISOString() : null,
-      activityCount: t?.count ?? 0,
+      activityCount,
       createdAt: w.createdAt.toISOString(),
       searchText,
     };
@@ -260,7 +278,31 @@ export async function getWorkDetail(slug: string, { includePrivate = true }: { i
   const allCopies = w.editions.flatMap((e) => e.copies);
   const syncedMinutes = allCopies.reduce((s, c) => s + (c.syncedMinutes ?? 0), 0);
   const lastDates = [w.activities[0]?.date, ...allCopies.map((c) => c.lastPlayedAt)].filter((d): d is Date => Boolean(d));
+  // Items its editions include (a Gold Edition's expansion) are part of it, so their play counts here too
+  const includedIds = [...new Set(w.editions.flatMap((e) => e.contents.map((c) => c.work.id)))].filter((id) => id !== w.id);
+  const includedRows = includedIds.length
+    ? await prisma.work.findMany({
+        where: { id: { in: includedIds } },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          hoursOffset: true,
+          editions: { select: { copies: { select: { syncedMinutes: true, lastPlayedAt: true } } } },
+          activities: { select: { minutes: true, date: true } },
+        },
+        orderBy: { sortTitle: "asc" },
+      })
+    : [];
+  const includedPlay = includedRows.map((x) => {
+    const copies = x.editions.flatMap((e) => e.copies);
+    const minutes = x.activities.reduce((s, a) => s + (a.minutes ?? 0), 0) + copies.reduce((s, c) => s + (c.syncedMinutes ?? 0), 0);
+    const dates = [...x.activities.map((a) => a.date), ...copies.map((c) => c.lastPlayedAt)].filter((d): d is Date => Boolean(d));
+    return { slug: x.slug, title: x.title, hours: x.hoursOffset + minutes / 60, last: dates.sort((a, b) => b.getTime() - a.getTime())[0] ?? null, count: x.activities.length };
+  });
+  for (const p of includedPlay) if (p.last) lastDates.push(p.last);
   const lastActivity = lastDates.sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+  const ownHours = w.hoursOffset + (loggedMinutes + syncedMinutes) / 60;
 
   return {
     id: w.id,
@@ -279,7 +321,11 @@ export async function getWorkDetail(slug: string, { includePrivate = true }: { i
     attributes: parseAttributes(w.attributes),
     categoryId: w.categoryId,
     createdAt: w.createdAt.toISOString(),
-    hours: w.hoursOffset + (loggedMinutes + syncedMinutes) / 60,
+    /** Including what its editions include; `ownHours` is this item's alone */
+    hours: ownHours + includedPlay.reduce((s, p) => s + p.hours, 0),
+    ownHours,
+    /** Play from items its editions include, which counts towards this one */
+    includedPlay: includedPlay.filter((p) => p.hours > 0 || p.count > 0).map(({ slug, title, hours }) => ({ slug, title, hours })),
     loggedMinutes,
     syncedMinutes,
     lastActivity: lastActivity?.toISOString() ?? null,
@@ -288,9 +334,7 @@ export async function getWorkDetail(slug: string, { includePrivate = true }: { i
       name: e.name,
       isDefault: e.isDefault,
       releaseDate: e.releaseDate,
-      barcode: e.barcode,
       isbn: e.isbn,
-      catalogueNumber: e.catalogueNumber,
       cover: e.cover,
       attributes: parseAttributes(e.attributes),
       contents: e.contents.map((c) => ({ id: c.id, work: toRef(c.work) })),
@@ -318,6 +362,7 @@ export async function getWorkDetail(slug: string, { includePrivate = true }: { i
         syncedMinutes: c.syncedMinutes,
         lastPlayedAt: c.lastPlayedAt?.toISOString() ?? null,
         missingFromSource: c.missingFromSource,
+        detailsFetchedAt: c.detailsFetchedAt?.toISOString() ?? null,
         loans: c.loans.map((l) => ({
           id: l.id,
           borrower: l.borrower,

@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
         const ca = c ? parseAttributes(c.attributes) : {};
         rows.push([
           ...base,
-          ...(cat.hasEditions ? [e.isDefault ? "" : e.name, e.releaseDate ?? "", e.barcode ?? "", e.isbn ?? "", e.catalogueNumber ?? ""] : [e.barcode ?? ""]),
+          ...(cat.hasEditions ? [e.isDefault ? "" : e.name, e.releaseDate ?? "", e.isbn ?? ""] : []),
           ...cols.edition.map((f) => csvValue(f, ea[f.key], currency)),
           c ? (c.state === "owned" ? "yes" : c.state) : w.wishlist.length ? "want" : "no",
           c?.storefront?.name ?? "",

@@ -22,9 +22,7 @@ export interface LookupDetail {
   edition?: {
     name?: string;
     releaseDate?: string;
-    barcode?: string;
     isbn?: string;
-    catalogueNumber?: string;
     attributes?: Record<string, unknown>;
   };
   /** Shown to you for reference, e.g. "MusicBrainz release 1234". */

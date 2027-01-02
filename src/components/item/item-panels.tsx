@@ -95,7 +95,9 @@ export function ItemQuickControls({ work, category }: { work: WorkDetail; catego
           <Pencil /> Edit
         </Link>
       )}
-      {editor && work.editions.some((e) => e.copies.some((c) => c.externalSource === "steam")) && <SteamFillButton workId={work.id} />}
+      {editor && work.editions.some((e) => e.copies.some((c) => c.externalSource === "steam")) && (
+        <SteamFillButton workId={work.id} pending={work.editions.some((e) => e.copies.some((c) => c.externalSource === "steam" && !c.detailsFetchedAt))} />
+      )}
       {logOpen && <ActivityModal work={work} category={category} onClose={() => setLogOpen(false)} />}
     </div>
   );
@@ -629,7 +631,7 @@ export function RelatedPanel({ work }: { work: WorkDetail }) {
       }
     >
       {work.relations.length === 0 ? (
-        <p className="text-sm text-fg-3">Link DLC, expansions, remasters, sequels or soundtracks.</p>
+        <p className="text-sm text-fg-3">Link remasters, remakes, spin-offs, soundtracks and the like. Sequels go in a series, and DLC and expansions under add-ons.</p>
       ) : (
         <div className="space-y-3">
           {Array.from(groups).map(([heading, items]) => (
@@ -670,7 +672,7 @@ export function RelatedPanel({ work }: { work: WorkDetail }) {
 function RelationModal({ work, onClose }: { work: WorkDetail; onClose: () => void }) {
   const { call, error } = useApi();
   const { categories } = useApp();
-  const [type, setType] = useState<string>("expansion");
+  const [type, setType] = useState<string>(RELATION_TYPES[0].value);
   const [direction, setDirection] = useState<"to" | "from">("to");
   const t = RELATION_TYPES.find((x) => x.value === type)!;
   const category = categories.find((c) => c.id === work.categoryId);

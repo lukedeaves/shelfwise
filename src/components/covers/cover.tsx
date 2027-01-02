@@ -1,7 +1,8 @@
-import { cn, initials } from "@/lib/utils";
+import { cn, initials, ratioValue } from "@/lib/utils";
 import { categoryStyle } from "@/lib/palette";
 import { coverRatio } from "@/lib/kinds";
 import { CategoryIcon } from "@/lib/icons";
+import { CoverImage } from "./cover-image";
 
 /** A small stable number from a string, so each title gets its own placeholder. */
 function seed(s: string): number {
@@ -42,7 +43,7 @@ export function Cover({
       style={{ aspectRatio: coverRatio(shape), ...categoryStyle(color) }}
     >
       {src ? (
-        <img src={src} alt="" loading={priority ? "eager" : "lazy"} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+        <CoverImage src={src} frameRatio={ratioValue(coverRatio(shape))} priority={priority} />
       ) : (
         <Placeholder title={title} icon={icon} />
       )}

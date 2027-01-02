@@ -17,7 +17,9 @@ export default async function StatsPage() {
   const editor = await isEditor();
   const [works, categories, wishlist, recent, weekStartsOn] = await Promise.all([getLibrary({ includePrivate: editor }), getCategories(), getWishlist(), getRecentActivity(40), getWeekStart()]);
   const visible = new Set(categories.map((c) => c.id));
-  const all = works.filter((w) => visible.has(w.categoryId));
+  // Items included in another's edition are counted as part of it (their play is already in its hours)
+  // Also only Everything's categories, matching the library's Everything view
+  const all = works.filter((w) => visible.has(w.categoryId) && w.partOf.length === 0 && categories.some((c) => c.id === w.categoryId && c.inEverything));
   if (all.length === 0) {
     return (
       <div>

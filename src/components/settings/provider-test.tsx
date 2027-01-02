@@ -3,7 +3,7 @@ import { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui";
 
-const SAMPLES: Record<string, string> = { tmdb: "Alien", "steam-store": "Portal 2", musicbrainz: "Abbey Road", openlibrary: "Dune" };
+const SAMPLES: Record<string, string> = { tmdb: "Alien", "steam-store": "Portal 2", igdb: "Portal 2", musicbrainz: "Abbey Road", openlibrary: "Dune" };
 
 /** Runs a real search and opens the first result, to show a lookup source works (or why it doesn't). */
 export function ProviderTest({ id }: { id: string }) {

@@ -5,7 +5,7 @@ import { bad, handle, notFound, readBody } from "@/lib/api";
 import { getCategory } from "@/lib/categories";
 import { editionData } from "@/lib/mutations";
 
-/** Add an edition to a work: { name, releaseDate, barcode, isbn, catalogueNumber, attributes } */
+/** Add an edition to a work: { name, releaseDate, isbn, attributes } */
 export const POST = handle(async (req: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   const denied = await requireEditor();
   if (denied) return denied;

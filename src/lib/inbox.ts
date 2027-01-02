@@ -158,6 +158,13 @@ export async function steamPackagingIndex(): Promise<Map<string, string>> {
   return index;
 }
 
+/** Ignore an entry, or put an ignored one back in the Inbox. */
+export async function setEntryStatus(entry: InboxEntry, status: "pending" | "ignored") {
+  const prisma = await db();
+  if (entry.from === "steam") await prisma.steamGame.update({ where: { appId: entry.appId! }, data: { status } });
+  else await prisma.inboxItem.update({ where: { id: entry.id }, data: { status } });
+}
+
 export async function resolveEntry(entry: InboxEntry, action: "accept" | "create", packaging?: Map<string, string>) {
   if (entry.from === "steam") {
     if (action === "accept" && entry.suggestion) return void (await matchSteamGame(entry.appId!, entry.suggestion.workId, entry.suggestion.editionId));

@@ -22,6 +22,7 @@ export function categoryData(body: Record<string, unknown>, builtin: boolean) {
   }
   if ("coverShape" in body) data.coverShape = oneOf(body.coverShape, COVER_SHAPES.map((s) => s.value), "portrait");
   if ("archived" in body) data.archived = body.archived === true;
+  if ("inEverything" in body) data.inEverything = body.inEverything === true;
   if (!builtin) {
     for (const k of ["hasEditions", "hasSeries", "hasActivity", "hasStatus"] as const) if (k in body) data[k] = body[k] === true;
     if ("activityVerb" in body) data.activityVerb = str(body.activityVerb, 30)?.toLowerCase() ?? null;

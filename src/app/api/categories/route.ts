@@ -17,7 +17,7 @@ export const POST = handle(async (req: NextRequest) => {
   if (denied) return denied;
   const prisma = await db();
   const body = await readBody(req);
-  const data = categoryData({ icon: "Package", color: "slate", coverShape: "square", ...body }, false);
+  const data = categoryData({ icon: "Package", color: "slate", coverShape: "square", inEverything: false, ...body }, false);
   if (!data.name) return bad("Give the category a name");
   let slug = slugify(String(data.name));
   for (let n = 2; await prisma.category.findUnique({ where: { slug } }); n++) slug = `${slugify(String(data.name))}-${n}`;

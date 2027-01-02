@@ -20,6 +20,8 @@ export interface CategoryInfo {
   hasSeries: boolean;
   hasActivity: boolean;
   hasStatus: boolean;
+  /** Shown in the library's Everything view. Off for things like furniture, which keep their own tab. */
+  inEverything: boolean;
   /** Past tense, e.g. "played", "worn". */
   verb: string;
   /** Button wording, e.g. "Play", "Log". */

@@ -39,7 +39,7 @@ export default async function SourcesPage() {
                     {p.name} <span className="font-normal text-fg-3">· {p.categoryKeys.map((k) => BUILTIN_KINDS[k].name).join(", ")}</span>
                   </p>
                   <p className="text-xs text-fg-3">
-                    {on ? (p.setting ? `Switched on (${p.setting} is set).` : "No key needed.") : p.id === "tmdb" ? "Off. Get a free key at themoviedb.org → Settings → API (the “API Key” or the “API Read Access Token”), add it to .env as TMDB_API_KEY, then restart Shelfwise." : `Off. Add ${p.setting} to .env and restart the app.`}
+                    {on ? (p.setting ? `Switched on (${p.setting} is set).` : "No key needed.") : p.id === "igdb" ? "Off. Create a free app at dev.twitch.tv/console (Category: Website Integration; your Twitch account needs two-factor sign-in switched on), add its Client ID and a new Client Secret to .env as IGDB_CLIENT_ID and IGDB_CLIENT_SECRET, then restart Shelfwise." : p.id === "tmdb" ? "Off. Get a free key at themoviedb.org → Settings → API (the “API Key” or the “API Read Access Token”), add it to .env as TMDB_API_KEY, then restart Shelfwise." : `Off. Add ${p.setting} to .env and restart the app.`}
                   </p>
                   {p.attribution && on && <p className="mt-1 text-xs text-fg-3">{p.attribution}</p>}
                   {on && editor && <ProviderTest id={p.id} />}

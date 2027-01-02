@@ -93,9 +93,7 @@ export function parseImport(cat: CategoryInfo, csv: string): { error: string } |
         edition: {
           name: cat.hasEditions ? get(r, "Edition") || "Standard" : "Standard",
           releaseDate: get(r, "Released") || null,
-          barcode: get(r, "Barcode").replace(/[\s-]/g, "") || null,
           isbn: get(r, "ISBN").replace(/[\s-]/g, "") || null,
-          catalogueNumber: get(r, "Catalogue number") || null,
           attributes: eAttrs,
         },
         copy: hasCopy
@@ -181,9 +179,7 @@ export async function applyImportRows(prisma: PrismaClient, cat: CategoryInfo, r
           name: edName,
           isDefault: edName === "Standard",
           releaseDate: p.edition.releaseDate as string | null,
-          barcode: p.edition.barcode as string | null,
           isbn: p.edition.isbn as string | null,
-          catalogueNumber: p.edition.catalogueNumber as string | null,
           attributes: JSON.stringify(p.edition.attributes),
         },
       });

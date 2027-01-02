@@ -11,7 +11,7 @@ export interface LookupResult {
   description?: string;
   cover: string | null;
   attributes: Record<string, unknown>;
-  edition?: { name?: string; releaseDate?: string; barcode?: string; isbn?: string; catalogueNumber?: string; attributes?: Record<string, unknown> };
+  edition?: { name?: string; releaseDate?: string; isbn?: string; attributes?: Record<string, unknown> };
   sourceLabel?: string;
 }
 
@@ -149,4 +149,5 @@ const PLACEHOLDERS: Record<string, string> = {
   openlibrary: "Title and author, or the ISBN",
   tmdb: "Film or TV series title",
   "steam-store": "Game title",
+  igdb: "Game title, any platform",
 };

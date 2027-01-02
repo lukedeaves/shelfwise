@@ -42,6 +42,7 @@ export function categoryInfo(cat: Category & { fields?: FieldDefinition[] }): Ca
     hasSeries: cat.hasSeries,
     hasActivity: cat.hasActivity,
     hasStatus: cat.hasStatus,
+    inEverything: cat.inEverything,
     verb,
     verbNow: kind?.verbNow ?? "Log",
     tracksHours: kind?.tracksHours ?? false,

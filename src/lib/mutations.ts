@@ -77,9 +77,7 @@ export function editionData(body: Record<string, unknown>, cat: CategoryInfo, ex
   const data: Record<string, unknown> = {};
   if ("name" in body) data.name = str(body.name, 200) ?? "Standard";
   if ("releaseDate" in body) data.releaseDate = str(body.releaseDate, 40);
-  if ("barcode" in body) data.barcode = str(body.barcode, 40)?.replace(/[\s-]/g, "") ?? null;
   if ("isbn" in body) data.isbn = str(body.isbn, 20)?.replace(/[\s-]/g, "") ?? null;
-  if ("catalogueNumber" in body) data.catalogueNumber = str(body.catalogueNumber, 100);
   if ("cover" in body) data.cover = photoPath(body.cover);
   if ("attributes" in body || !existing) {
     const merged = mergeAttributes(cat.fields, "edition", existing ? parseAttributes(existing.attributes) : {}, body.attributes ?? {});
@@ -184,8 +182,9 @@ export type { Attributes };
  *    in titles), each keeping its copies, so Steam play time stays with each copy;
  *    for categories without editions the copies join the main edition;
  *  - activity, wishlist entries, add-ons, series places, links and "included in" entries;
- *  - details the other item hasn't got (year, cover, description, rating, progress,
- *    custom fields); notes from both are kept.
+ *  - details the other item hasn't got (cover, description, rating, progress, custom
+ *    fields); notes from both are kept. The year becomes the earlier of the two, and each
+ *    item's year is kept as its main edition's release date if that had none.
  */
 export async function mergeWorks(prisma: PrismaClient, fromId: string, intoId: string, editionName: (fromTitle: string, intoTitle: string) => string) {
   if (fromId === intoId) throw new InputError("Choose a different item to merge into");
@@ -199,12 +198,17 @@ export async function mergeWorks(prisma: PrismaClient, fromId: string, intoId: s
   return prisma.$transaction(async (tx) => {
     // Editions and copies
     if (from.category.hasEditions) {
+      // Each item's year goes on its main edition as its release date (if that has none),
+      // so both releases keep their own date: GOTY 2009 beside GOTY Enhanced 2019
+      const intoMain = into.editions.find((e) => e.isDefault);
+      if (intoMain && !intoMain.releaseDate && into.year) await tx.edition.update({ where: { id: intoMain.id }, data: { releaseDate: String(into.year) } });
       const taken = new Set(into.editions.map((e) => e.name.toLowerCase()));
       for (const e of from.editions) {
         let name = e.isDefault || e.name === "Standard" ? editionName(from.title, into.title) : e.name;
         for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${name.replace(/ \(\d+\)$/, "")} (${n})`;
         taken.add(name.toLowerCase());
-        await tx.edition.update({ where: { id: e.id }, data: { workId: intoId, isDefault: false, name } });
+        const releaseDate = e.releaseDate || (e.isDefault && from.year ? String(from.year) : null);
+        await tx.edition.update({ where: { id: e.id }, data: { workId: intoId, isDefault: false, name, releaseDate } });
       }
     } else {
       const main =
@@ -226,10 +230,14 @@ export async function mergeWorks(prisma: PrismaClient, fromId: string, intoId: s
     // Everything else that points at the item
     await tx.activity.updateMany({ where: { workId: fromId }, data: { workId: intoId } });
     await tx.wishlistItem.updateMany({ where: { workId: fromId }, data: { workId: intoId } });
+    // Add-ons both had become one: the same Steam DLC, or the same name and kind if typed in by hand
+    const intoAddOns = await tx.addOn.findMany({ where: { workId: intoId } });
     for (const a of await tx.addOn.findMany({ where: { workId: fromId } })) {
-      const dupe = a.steamAppId !== null && (await tx.addOn.findFirst({ where: { workId: intoId, steamAppId: a.steamAppId } }));
-      if (dupe) await tx.addOn.update({ where: { id: dupe.id }, data: { owned: dupe.owned || a.owned } });
-      else await tx.addOn.update({ where: { id: a.id }, data: { workId: intoId } });
+      const dupe = intoAddOns.find((b) => (a.steamAppId !== null ? b.steamAppId === a.steamAppId : b.steamAppId === null && b.kind === a.kind && b.name.trim().toLowerCase() === a.name.trim().toLowerCase()));
+      if (dupe) {
+        await tx.addOn.update({ where: { id: dupe.id }, data: { owned: dupe.owned || a.owned, notes: dupe.notes || a.notes } });
+        await tx.addOn.delete({ where: { id: a.id } });
+      } else await tx.addOn.update({ where: { id: a.id }, data: { workId: intoId } });
     }
     for (const s of await tx.seriesEntry.findMany({ where: { workId: fromId } })) {
       const dupe = await tx.seriesEntry.findUnique({ where: { seriesId_workId: { seriesId: s.seriesId, workId: intoId } } });
@@ -254,7 +262,8 @@ export async function mergeWorks(prisma: PrismaClient, fromId: string, intoId: s
     await tx.work.update({
       where: { id: intoId },
       data: {
-        year: into.year ?? from.year,
+        // The earlier year: the original release, with each edition keeping its own date
+        year: into.year && from.year ? Math.min(into.year, from.year) : (into.year ?? from.year),
         description: into.description ?? from.description,
         cover: into.cover ?? from.cover,
         rating: into.rating ?? from.rating,

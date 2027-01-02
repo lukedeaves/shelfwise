@@ -262,12 +262,14 @@ export const COPY_STATES = [
   { value: "lost", label: "Lost" },
 ] as const;
 
+/**
+ * Links between items. Some things have a better home and so aren't links: sequels go in a
+ * series (which keeps the order), DLC and expansions in an item's add-ons, and anything an
+ * edition comes with (a Gold Edition's expansion) in that edition's contents.
+ */
 export const RELATION_TYPES = [
-  { value: "expansion", label: "Expansion of", inverse: "Expansions" },
-  { value: "dlc", label: "DLC for", inverse: "DLC" },
   { value: "remaster", label: "Remaster of", inverse: "Remasters" },
   { value: "remake", label: "Remake of", inverse: "Remakes" },
-  { value: "sequel", label: "Sequel to", inverse: "Sequels" },
   { value: "season", label: "Season of", inverse: "Seasons" },
   { value: "spin-off", label: "Spin-off of", inverse: "Spin-offs" },
   { value: "soundtrack", label: "Soundtrack of", inverse: "Soundtracks" },

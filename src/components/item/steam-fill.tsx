@@ -5,8 +5,12 @@ import { Button } from "@/components/ui";
 import { useApi } from "@/components/use-api";
 import { cn } from "@/lib/utils";
 
-/** "Fill in from Steam": missing developer, publisher, genres, year, description, cover and release dates. */
-export function SteamFillButton({ workId }: { workId: string }) {
+/**
+ * "Fill in from Steam": missing developer, publisher, genres, year, description, cover and
+ * release dates. Only shown while one of the item's Steam copies hasn't been looked up yet
+ * (`pending`); once it has, the button goes once its message has been read.
+ */
+export function SteamFillButton({ workId, pending }: { workId: string; pending: boolean }) {
   const { call, busy, error } = useApi();
   const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
@@ -15,11 +19,12 @@ export function SteamFillButton({ workId }: { workId: string }) {
     return () => clearTimeout(t);
   }, [message]);
   const shown = busy ? null : (error ?? message);
+  if (!pending && !shown && !busy) return null;
   return (
     <span className="relative">
       <Button
         className="rounded-full bg-surface/80 backdrop-blur"
-        disabled={busy}
+        disabled={busy || !pending}
         title="Fill in whatever is missing from the Steam store. Nothing you've typed is changed."
         onClick={async () => {
           setMessage(null);

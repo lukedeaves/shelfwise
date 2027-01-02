@@ -1,7 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
+import { CoverImage } from "@/components/covers/cover-image";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, ratioValue } from "@/lib/utils";
 
 export async function uploadPhoto(file: File): Promise<{ url?: string; error?: string }> {
   const form = new FormData();
@@ -54,7 +55,7 @@ export function CoverInput({ value, onChange, aspect = "3 / 4", label = "Cover" 
         )}
         style={{ aspectRatio: aspect }}
       >
-        {value ? <img src={value} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
+        {value ? <CoverImage src={value} frameRatio={ratioValue(aspect)} priority /> : null}
         <div className={cn("relative flex flex-col items-center gap-1 p-3 text-center text-xs font-medium", value && "rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100")}>
           {busy ? <Loader2 className="h-6 w-6 animate-spin" /> : <ImagePlus className="h-6 w-6" />}
           {busy ? "Uploading…" : value ? "Change" : `Add ${label.toLowerCase()}`}

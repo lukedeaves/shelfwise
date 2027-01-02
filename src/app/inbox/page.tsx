@@ -5,15 +5,14 @@ import { isEditor } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getInbox, type InboxEntry } from "@/lib/inbox";
 import { steamConfigured } from "@/lib/steam";
-import { Card, EmptyState, PageTitle } from "@/components/ui";
-import { BulkActions, InboxRow, SyncNowButton } from "@/components/inbox/inbox-client";
+import { EmptyState, PageTitle } from "@/components/ui";
+import { BulkActions, InboxBrowser, SyncNowButton } from "@/components/inbox/inbox-client";
 import { relativeDay, cn } from "@/lib/utils";
 
 export const metadata = { title: "Inbox" };
 
-const PAGE = 100;
 
-type Query = { show: "pending" | "ignored"; from: "steam" | "import" | null; has: "yes" | "no" | null; all: boolean };
+type Query = { show: "pending" | "ignored"; from: "steam" | "import" | null; has: "yes" | "no" | null };
 
 function href(q: Query, change: Partial<Query>) {
   const n = { ...q, ...change };
@@ -21,7 +20,6 @@ function href(q: Query, change: Partial<Query>) {
   if (n.show === "ignored") p.set("show", "ignored");
   if (n.from) p.set("from", n.from);
   if (n.has) p.set("has", n.has);
-  if (n.all) p.set("all", "1");
   const s = p.toString();
   return s ? `/inbox?${s}` : "/inbox";
 }
@@ -50,7 +48,6 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     show: sp.show === "ignored" ? "ignored" : "pending",
     from: sp.from === "steam" || sp.from === "import" ? sp.from : null,
     has: sp.has === "yes" || sp.has === "no" ? sp.has : null,
-    all: sp.all === "1",
   };
   const prisma = await db();
   const [entries, last, pendingCount, ignoredCount] = await Promise.all([
@@ -87,10 +84,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       />
 
       <div className="mb-3 flex flex-wrap gap-2">
-        <Chip to={href(q, { show: "pending", all: false })} active={pending}>
+        <Chip to={href(q, { show: "pending" })} active={pending}>
           To review {count(pendingCount)}
         </Chip>
-        <Chip to={href(q, { show: "ignored", has: null, all: false })} active={!pending}>
+        <Chip to={href(q, { show: "ignored", has: null })} active={!pending}>
           Ignored {count(ignoredCount)}
         </Chip>
       </div>
@@ -99,13 +96,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-wrap items-center gap-2">
           {steamCount > 0 && importCount > 0 && (
             <>
-              <Chip to={href(q, { from: null, all: false })} active={!q.from}>
+              <Chip to={href(q, { from: null })} active={!q.from}>
                 All sources
               </Chip>
-              <Chip to={href(q, { from: "steam", all: false })} active={q.from === "steam"}>
+              <Chip to={href(q, { from: "steam" })} active={q.from === "steam"}>
                 Steam {count(steamCount)}
               </Chip>
-              <Chip to={href(q, { from: "import", all: false })} active={q.from === "import"}>
+              <Chip to={href(q, { from: "import" })} active={q.from === "import"}>
                 Imports {count(importCount)}
               </Chip>
               {pending && <span className="mx-1 hidden h-6 w-px bg-line sm:block" />}
@@ -113,13 +110,13 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           )}
           {pending && (
             <>
-              <Chip to={href(q, { has: null, all: false })} active={!q.has}>
+              <Chip to={href(q, { has: null })} active={!q.has}>
                 Any
               </Chip>
-              <Chip to={href(q, { has: "yes", all: false })} active={q.has === "yes"}>
+              <Chip to={href(q, { has: "yes" })} active={q.has === "yes"}>
                 Has a suggestion {count(suggested.length)}
               </Chip>
-              <Chip to={href(q, { has: "no", all: false })} active={q.has === "no"}>
+              <Chip to={href(q, { has: "no" })} active={q.has === "no"}>
                 No suggestion {count(unsuggested.length)}
               </Chip>
             </>
@@ -133,35 +130,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           {pending ? "Everything from Steam and your imports has been matched, added or ignored." : "Things you ignore appear here."}
         </EmptyState>
       ) : (
-        <div className="space-y-8">
-          {sections.map((s) => {
-            const shown = q.all ? s.items : s.items.slice(0, PAGE);
-            return (
-              <section key={s.key}>
-                {pending && (
-                  <div className="mb-2">
-                    <h2 className="font-display text-xl font-semibold">
-                      {s.title} <span className="tabular text-base font-normal text-fg-3">{s.items.length.toLocaleString("en-GB")}</span>
-                    </h2>
-                    <p className="text-sm text-fg-2">{s.hint}</p>
-                  </div>
-                )}
-                <Card bodyClassName="p-0">
-                  <ul className="divide-y divide-line">
-                    {shown.map((e) => (
-                      <InboxRow key={e.key} entry={e} />
-                    ))}
-                  </ul>
-                </Card>
-                {shown.length < s.items.length && (
-                  <Link href={href(q, { all: true })} className="mt-2 inline-block text-sm font-medium text-accent hover:underline">
-                    Show all {s.items.length.toLocaleString("en-GB")}
-                  </Link>
-                )}
-              </section>
-            );
-          })}
-        </div>
+        <InboxBrowser sections={sections} pending={pending} from={q.from} />
       )}
     </div>
   );

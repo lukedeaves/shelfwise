@@ -53,7 +53,7 @@ export function ItemForm({
   const [draft, setDraft] = useState<ItemDraft>(initial);
   const [ownership, setOwnership] = useState<Ownership>(context?.ownership ?? "own");
   const [editionName, setEditionName] = useState("");
-  const [edition, setEdition] = useState({ releaseDate: "", barcode: "", isbn: "", catalogueNumber: "", attributes: {} as Attributes });
+  const [edition, setEdition] = useState({ releaseDate: "", isbn: "", attributes: {} as Attributes });
   const [copy, setCopy] = useState<CopyDraft>(emptyCopy());
   const [wish, setWish] = useState({ priority: 2, maxPrice: null as number | null, note: "", platformId: "", storefrontId: "", formatId: "" });
   const [seen, setSeen] = useState({ date: toDateInput(new Date()), place: "", completed: true });
@@ -94,9 +94,7 @@ export function ItemForm({
       if (r.edition.name && category?.hasEditions) setEditionName(r.edition.name);
       setEdition((e) => ({
         releaseDate: r.edition?.releaseDate ?? e.releaseDate,
-        barcode: r.edition?.barcode ?? e.barcode,
         isbn: r.edition?.isbn ?? e.isbn,
-        catalogueNumber: r.edition?.catalogueNumber ?? e.catalogueNumber,
         attributes: { ...e.attributes, ...stripEmpty(r.edition?.attributes ?? {}) },
       }));
     }
@@ -136,9 +134,7 @@ export function ItemForm({
         edition: {
           name: category.hasEditions ? editionName || null : null,
           releaseDate: edition.releaseDate || null,
-          barcode: edition.barcode || null,
           isbn: edition.isbn || null,
-          catalogueNumber: edition.catalogueNumber || null,
           attributes: edition.attributes,
         },
         copy: ownership === "own" ? copyPayload(copy) : null,
@@ -166,7 +162,7 @@ export function ItemForm({
       // Keep the category and where-it's-owned; clear the rest for the next one
       setDraft({ ...initial, categoryId: draft.categoryId });
       setEditionName("");
-      setEdition({ releaseDate: "", barcode: "", isbn: "", catalogueNumber: "", attributes: {} });
+      setEdition({ releaseDate: "", isbn: "", attributes: {} });
       setCopy((c) => ({ ...emptyCopy(), storefrontId: c.storefrontId, platformId: c.platformId, formatId: c.formatId, locationId: c.locationId }));
       window.scrollTo({ top: 0, behavior: "smooth" });
       router.refresh();
@@ -291,21 +287,15 @@ export function ItemForm({
                   <FormField label="Edition" htmlFor="edition-name" hint="Leave blank for the standard release">
                     <Input id="edition-name" value={editionName} onChange={(e) => setEditionName(e.target.value)} placeholder={EDITION_HINT[category.key ?? ""] ?? "e.g. Deluxe edition"} />
                   </FormField>
-                  <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <FormField label="Released" htmlFor="edition-date">
                       <Input id="edition-date" value={edition.releaseDate} onChange={(e) => setEdition({ ...edition, releaseDate: e.target.value })} placeholder="2004 or 2004-09-22" />
                     </FormField>
-                    <FormField label={category.key === "book" ? "ISBN" : "Barcode"} htmlFor="edition-code">
-                      <Input
-                        id="edition-code"
-                        inputMode="numeric"
-                        value={category.key === "book" ? edition.isbn : edition.barcode}
-                        onChange={(e) => setEdition(category.key === "book" ? { ...edition, isbn: e.target.value } : { ...edition, barcode: e.target.value })}
-                      />
-                    </FormField>
-                    <FormField label="Catalogue no." htmlFor="edition-cat">
-                      <Input id="edition-cat" value={edition.catalogueNumber} onChange={(e) => setEdition({ ...edition, catalogueNumber: e.target.value })} />
-                    </FormField>
+                    {category.key === "book" && (
+                      <FormField label="ISBN" htmlFor="edition-code">
+                        <Input id="edition-code" inputMode="numeric" value={edition.isbn} onChange={(e) => setEdition({ ...edition, isbn: e.target.value })} />
+                      </FormField>
+                    )}
                   </div>
                   <FieldGrid fields={editionFields} values={edition.attributes} idPrefix="edition" onChange={(k, v) => setEdition({ ...edition, attributes: { ...edition.attributes, [k]: v } })} />
                 </div>

@@ -65,3 +65,9 @@ export function toDateInput(d: Date | string | null | undefined): string {
 export function inSentence(name: string): string {
   return name.replace(/\b([A-Z])([a-z]*)\b/g, (_w, first: string, rest: string) => first.toLowerCase() + rest);
 }
+
+/** An aspect ratio as CSS writes it, as a number: "3 / 4" → 0.75 */
+export function ratioValue(r: string): number {
+  const [w, h] = r.split("/").map((n) => Number(n.trim()));
+  return w > 0 && h > 0 ? w / h : 0.75;
+}

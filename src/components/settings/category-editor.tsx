@@ -27,6 +27,7 @@ export interface CategorySettings {
   hasSeries: boolean;
   hasActivity: boolean;
   hasStatus: boolean;
+  inEverything: boolean;
   activityVerb: string;
 }
 
@@ -84,6 +85,12 @@ export function CategorySettingsForm({ value, onChange, builtin }: { value: Cate
           ))}
         </Select>
       </FormField>
+      <Checkbox
+        checked={value.inEverything}
+        onChange={(v) => set("inEverything", v)}
+        label="Show in Everything"
+        description="Include these in the library's Everything view. Leave off for things like furniture or souvenirs; they keep their own tab, and searching still finds them."
+      />
       {builtin ? (
         <p className="flex items-center gap-1.5 text-xs text-fg-3">
           <Lock className="h-3 w-3" /> This is a built-in category, so which parts it uses is fixed.
@@ -116,6 +123,7 @@ export const emptySettings = (): CategorySettings => ({
   hasSeries: false,
   hasActivity: false,
   hasStatus: false,
+  inEverything: false,
   activityVerb: "",
 });
 
@@ -242,6 +250,7 @@ export function CategoryEditor({ category, itemCount }: { category: CategoryInfo
     hasSeries: category.hasSeries,
     hasActivity: category.hasActivity,
     hasStatus: category.hasStatus,
+    inEverything: category.inEverything,
     activityVerb: category.verb === "used" ? "" : category.verb,
   });
   const [saved, setSaved] = useState(false);

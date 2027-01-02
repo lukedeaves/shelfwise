@@ -18,11 +18,13 @@ export default async function WishlistPage({ searchParams }: { searchParams: Pro
   const visible = new Set(categories.map((c) => c.id));
   const items = all.filter((w) => visible.has(w.work.categoryId));
   const category = categories.find((c) => c.slug === cat);
-  const shown = category ? items.filter((w) => w.work.categoryId === category.id) : items;
+  // Everything leaves out categories switched out of it (furniture and the like), as in the library
+  const everything = new Set(categories.filter((c) => c.inEverything).map((c) => c.id));
+  const shown = category ? items.filter((w) => w.work.categoryId === category.id) : items.filter((w) => everything.has(w.work.categoryId));
   const budget = shown.reduce((s, w) => s + (w.maxPrice ?? 0), 0);
   const currency = process.env.SHELFWISE_CURRENCY?.trim().toUpperCase() || "GBP";
   const usedCats = categories.filter((c) => items.some((w) => w.work.categoryId === c.id));
-  const shownGaps = gaps.filter((g) => visible.has(g.work.categoryId) && (!category || g.work.categoryId === category.id));
+  const shownGaps = gaps.filter((g) => visible.has(g.work.categoryId) && (category ? g.work.categoryId === category.id : everything.has(g.work.categoryId)));
 
   return (
     <div>
@@ -42,7 +44,7 @@ export default async function WishlistPage({ searchParams }: { searchParams: Pro
         }
       />
 
-      {usedCats.length > 1 && (
+      {(usedCats.length > 1 || usedCats.some((c) => !c.inEverything)) && (
         <nav className="mb-5 flex flex-wrap gap-2" aria-label="Categories">
           <Link href="/wishlist" className={cn("flex h-10 items-center rounded-xl border px-3.5 text-sm font-medium", !category ? "border-fg bg-fg text-page" : "border-line bg-surface text-fg-2 hover:border-line-strong hover:text-fg")}>
             Everything

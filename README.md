@@ -20,7 +20,7 @@ On top of that:
 
 - **Wishlist.** Want something you don't own, or a different version of something you do (own it on Steam, want it on PlayStation). Adding a matching copy ticks the wish off; "I bought it" turns a wish into a copy in one step.
 - **Series.** Franchises in play or watch order. Things you don't own show as gaps, with one click to wish for them. One franchise can have both a release-order and a story-order series.
-- **Links.** DLC, expansions, remasters, remakes, sequels, seasons, soundtracks. If an edition includes another item (a Gold Edition's expansion, a box set's films), owning the edition counts as owning those too.
+- **Links.** Remasters, remakes, spin-offs, seasons, soundtracks and adaptations. Sequels go in a series instead, which keeps the order and shows previous and next; DLC and expansions go under the item's add-ons. If an edition includes another item (a Gold Edition's expansion, a box set's films), owning the edition counts as owning those too.
 - **Add-ons.** DLC, expansion packs and soundtracks live on their game's page, owned or not, rather than as items of their own.
 - **Progress and activity.** Not started / in progress / finished / abandoned, a dated log of each time you played, watched, read or listened, and hours played (from the log and from Steam). Each entry can say where: one of your copies, or the cinema, streaming, TV, a library, borrowed, at a friend's.
 - **Seen, not owned.** Watched something at the cinema, or read a library book? Add it with "I've watched it" (or read, played, listened to): it's logged straight away with the date and where. The Library shows what you own or want by default; choose **Seen, not owned** to see these, and Stats counts them separately. If you buy it later, add a copy and its history comes with it.
@@ -86,13 +86,14 @@ When adding something, a "Look it up" box can fill in the title, year, details a
 | Source | For | Setup |
 |---|---|---|
 | Steam Store | Video games | Nothing |
+| IGDB | Video games on any platform (PlayStation, Switch, Xbox, boxed PC…) | A free app at dev.twitch.tv/console (needs a Twitch account with two-factor sign-in), then `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET` in `.env` and restart Shelfwise |
 | MusicBrainz + Cover Art Archive | Music: search by artist/album, or type the barcode | Nothing (optionally `LOOKUP_CONTACT`, see below) |
 | Open Library | Books: search by title/author, or type the ISBN | Nothing |
 | TMDB | Films and TV | A free account at themoviedb.org → Settings → API, then `TMDB_API_KEY` in `.env` (the “API Key” or the “API Read Access Token”) and restart Shelfwise |
 
 Settings → Online sources has a **Test** button for each switched-on source, which runs a real search and says what's wrong if it fails. Lookups run from the Pi, not your browser, and covers are saved into your data folder. Lookup sources you haven't set up simply don't appear. Films on DVD/Blu-ray can't be looked up by barcode, because TMDB has no barcode search; search by title instead.
 
-A phone camera can't scan barcodes here, because browsers only allow the camera on HTTPS sites. Typing the number works, and so does a cheap USB or Bluetooth barcode scanner, which acts as a keyboard.
+Barcodes are only used to search, not stored (books keep their ISBN). A phone camera can't scan them here, because browsers only allow the camera on HTTPS sites. Typing the number into Look it up works, and so does a cheap USB or Bluetooth barcode scanner, which acts as a keyboard.
 
 *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 
@@ -161,6 +162,7 @@ All in `.env` in the project folder:
 | `SHELFWISE_PORT` | Port the Steam sync timer talks to; match it to the service. | `2666` |
 | `SHELFWISE_BACKUP_DIR` | Default folder for `npm run backup`. | none |
 | `TMDB_API_KEY` | Switches on film and TV lookups (the API key or the read access token). | none |
+| `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | Switch on IGDB game lookups, from your Twitch developer app. | none |
 | `STEAM_API_KEY`, `STEAM_ID` | Switch on the Steam library sync. | none |
 | `LOOKUP_CONTACT` | Optional contact text sent to MusicBrainz, which asks apps to identify themselves. Nothing personal is sent unless you put it here. | none |
 | `DATABASE_URL` | Only for running migrations against a different database file. | the data folder's `shelfwise.db` |

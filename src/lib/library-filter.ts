@@ -69,7 +69,9 @@ export function filterFields(cat: CategoryInfo | undefined): FieldDef[] {
 
 export function applyQuery(works: LibraryWork[], query: LibraryQuery, categories: CategoryInfo[], lists: Lists): LibraryWork[] {
   const cat = categories.find((c) => c.slug === query.cat);
-  const visibleCats = new Set(categories.map((c) => c.id)); // archived categories are already excluded
+  // Archived categories are already excluded. Everything (no category chosen) leaves out
+  // categories switched out of it, like furniture, unless you're searching.
+  const visibleCats = new Set(categories.filter((c) => cat || query.q || c.inEverything).map((c) => c.id));
   const nameOf = (list: { id: string; name: string }[], id: string) => list.find((e) => e.id === id)?.name;
   const platform = query.platform && nameOf(lists.platforms, query.platform);
   const storefront = query.storefront && nameOf(lists.storefronts, query.storefront);

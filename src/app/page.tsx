@@ -20,8 +20,14 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const query = parseQuery(sp);
   const editor = await isEditor();
-  const [works, categories, lists] = await Promise.all([getLibrary({ includePrivate: editor }), getCategories(), getLists()]);
-  const visible = works.filter((w) => categories.some((c) => c.id === w.categoryId));
+  const [library, categories, lists] = await Promise.all([getLibrary({ includePrivate: editor }), getCategories(), getLists()]);
+  // Items that are part of another (included in its edition) only show when searching
+  const works = query.q ? library : library.filter((w) => w.partOf.length === 0);
+  const everything = new Set(categories.filter((c) => c.inEverything).map((c) => c.id));
+  // Everything in a category that's shown (archived ones aren't); counts on the chips use this
+  const shelved = works.filter((w) => categories.some((c) => c.id === w.categoryId));
+  // The library as the header counts it: Everything's categories, or all of them when one is chosen or searching
+  const visible = query.cat || query.q ? shelved : shelved.filter((w) => everything.has(w.categoryId));
   const results = applyQuery(works, query, categories, lists);
   const cat = categories.find((c) => c.slug === query.cat);
   const catById = new Map(categories.map((c) => [c.id, c]));
@@ -44,7 +50,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     <div>
       <PageTitle
         actions={
-          visible.length > 0 ? (
+          shelved.length > 0 ? (
             <>
               <BacklogPicker categorySlug={query.cat} />
               {editor && (
@@ -57,7 +63,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         }
         title={cat ? cat.name : query.q ? `“${query.q}”` : "Library"}
         description={
-          visible.length === 0
+          shelved.length === 0
             ? "Everything you own, and everything you'd like to."
             : `${pluralise(ownedCount, "thing")} owned across ${pluralise(copyCount, "copy", "copies")}${
                 seenCount && query.own === "all" ? ` · ${seenCount.toLocaleString("en-GB")} more seen but not owned` : ""
@@ -65,9 +71,9 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         }
       />
 
-      {visible.length > 0 && <CategorySwitcher categories={categories} works={inScope} query={query} />}
+      {shelved.length > 0 && <CategorySwitcher categories={categories} works={shelved.filter((w) => matchesOwnership(w, query.own))} everything={everything} query={query} />}
 
-      {visible.length === 0 ? (
+      {shelved.length === 0 ? (
         <EmptyState
           icon={PackageOpen}
           title="Your collection is empty"
@@ -155,7 +161,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   );
 }
 
-function CategorySwitcher({ categories, works, query }: { categories: CategoryInfo[]; works: LibraryWork[]; query: ReturnType<typeof parseQuery> }) {
+function CategorySwitcher({ categories, works, everything, query }: { categories: CategoryInfo[]; works: LibraryWork[]; everything: Set<string>; query: ReturnType<typeof parseQuery> }) {
   const counts = new Map<string, number>();
   works.forEach((w) => counts.set(w.categoryId, (counts.get(w.categoryId) ?? 0) + 1));
   const shown = categories.filter((c) => (counts.get(c.id) ?? 0) > 0 || c.slug === query.cat);
@@ -169,7 +175,7 @@ function CategorySwitcher({ categories, works, query }: { categories: CategoryIn
         )}
       >
         <Library className="h-4 w-4" /> Everything
-        <span className="tabular text-xs opacity-60">{works.length}</span>
+        <span className="tabular text-xs opacity-60">{works.filter((w) => everything.has(w.categoryId)).length}</span>
       </Link>
       {shown.map((c) => {
         const active = c.slug === query.cat;

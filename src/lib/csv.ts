@@ -54,7 +54,7 @@ export function csvColumns(cat: CategoryInfo) {
   const edition = cat.hasEditions ? activeFields(cat, "edition") : [];
   const copy = activeFields(cat, "copy");
   const base = ["Title", "Year", "Description", ...(cat.hasStatus ? ["Progress"] : []), "Rating", "Favourite", "Notes"];
-  const ed = cat.hasEditions ? ["Edition", "Released", "Barcode", "ISBN", "Catalogue number"] : ["Barcode"];
+  const ed = cat.hasEditions ? ["Edition", "Released", "ISBN"] : [];
   const own = ["Owned", "Store", "Platform", "Format", "Location", "Condition", "Got it on", "Paid", "From", "Copy notes"];
   return { work, edition, copy, headers: [...base, ...work.map((f) => f.label), ...ed, ...edition.map((f) => f.label), ...own, ...copy.map((f) => f.label)] };
 }

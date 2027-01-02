@@ -74,8 +74,12 @@ export default async function ItemPage({ params }: Props) {
                 )}
               </span>
               {category.tracksHours && work.hours > 0 && (
-                <span className="tabular flex items-center gap-1.5">
+                <span
+                  className="tabular flex items-center gap-1.5"
+                  title={work.includedPlay.length ? `Includes ${work.includedPlay.map((p) => `${formatHours(p.hours)} in ${p.title}`).join(", ")}` : undefined}
+                >
                   <Clock className="h-4 w-4" /> {formatHours(work.hours)} {category.verb}
+                  {work.includedPlay.length > 0 && <span className="text-fg-3">(incl. {work.includedPlay.length === 1 ? work.includedPlay[0].title : `${work.includedPlay.length} included items`})</span>}
                 </span>
               )}
               {work.achievementsTotal ? (

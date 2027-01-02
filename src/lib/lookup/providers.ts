@@ -90,8 +90,6 @@ export const musicbrainz: Provider = {
       edition: {
         name: [mbFormats(r), r.country, yearOf(r.date)].filter(Boolean).join(", ") || "Release",
         releaseDate: r.date,
-        barcode: r.barcode || undefined,
-        catalogueNumber: label?.["catalog-number"] || undefined,
         attributes: { b_label: label?.label?.name || undefined },
       },
       sourceLabel: `MusicBrainz release ${r.id}`,
@@ -371,7 +369,116 @@ export const steamStore: Provider = {
   },
 };
 
-export const PROVIDERS: Provider[] = [steamStore, tmdb, musicbrainz, openlibrary];
+// ─── IGDB (video games on every platform; a free Twitch developer app) ──────
+
+/** IGDB_API_BASE and IGDB_TOKEN_URL are only for tests (a stand-in server). */
+const igdbBase = () => (process.env.IGDB_API_BASE?.trim() || "https://api.igdb.com/v4").replace(/\/$/, "");
+const igdbTokenUrl = () => process.env.IGDB_TOKEN_URL?.trim() || "https://id.twitch.tv/oauth2/token";
+const igdbCreds = () => ({ id: process.env.IGDB_CLIENT_ID?.trim() ?? "", secret: process.env.IGDB_CLIENT_SECRET?.trim() ?? "" });
+const IGDB_REFUSED = "IGDB didn't accept the Client ID and Secret. In .env, IGDB_CLIENT_ID and IGDB_CLIENT_SECRET should come from your app at dev.twitch.tv/console, then restart Shelfwise.";
+
+// The access token lasts about two months; kept on globalThis so every route shares it
+const igdbStore = globalThis as unknown as { __igdbToken?: { token: string; expires: number } };
+
+async function igdbToken(renew = false): Promise<string> {
+  const saved = igdbStore.__igdbToken;
+  if (!renew && saved && saved.expires > Date.now() + 60_000) return saved.token;
+  const { id, secret } = igdbCreds();
+  const url = `${igdbTokenUrl()}?client_id=${encodeURIComponent(id)}&client_secret=${encodeURIComponent(secret)}&grant_type=client_credentials`;
+  let data: { access_token?: string; expires_in?: number };
+  try {
+    data = await getJson(url, { method: "POST" }, 1);
+  } catch (err) {
+    // Twitch answers a wrong ID with 400 and a wrong secret with 403
+    if (err instanceof LookupError && (/refused/.test(err.message) || /\(400\)/.test(err.message))) throw new LookupError(IGDB_REFUSED);
+    throw err;
+  }
+  if (!data.access_token) throw new LookupError(IGDB_REFUSED);
+  igdbStore.__igdbToken = { token: data.access_token, expires: Date.now() + (data.expires_in ?? 3600) * 1000 };
+  return data.access_token;
+}
+
+async function igdbQuery<T>(endpoint: string, query: string): Promise<T> {
+  await throttle("igdb", 260); // IGDB allows 4 requests a second
+  const run = async (token: string) =>
+    getJson<T>(`${igdbBase()}/${endpoint}`, { method: "POST", headers: { "Client-ID": igdbCreds().id, Authorization: `Bearer ${token}`, "Content-Type": "text/plain" }, body: query }, 2);
+  try {
+    return await run(await igdbToken());
+  } catch (err) {
+    // The token may have been withdrawn early: get a new one and try once more
+    if (err instanceof LookupError && /refused/.test(err.message)) {
+      try {
+        return await run(await igdbToken(true));
+      } catch (again) {
+        if (again instanceof LookupError && /refused/.test(again.message)) throw new LookupError(IGDB_REFUSED);
+        throw again;
+      }
+    }
+    throw err;
+  }
+}
+
+type IgdbGame = {
+  id: number;
+  name: string;
+  summary?: string;
+  first_release_date?: number;
+  cover?: { image_id?: string };
+  platforms?: { name?: string; abbreviation?: string }[];
+  genres?: { name: string }[];
+  involved_companies?: { developer?: boolean; publisher?: boolean; company?: { name?: string } }[];
+};
+
+const igdbImage = (imageId: string | undefined, size: string) => (imageId ? `https://images.igdb.com/igdb/image/upload/${size}/${imageId}.jpg` : undefined);
+const igdbDate = (unix: number | undefined) => (unix ? new Date(unix * 1000).toISOString().slice(0, 10) : undefined);
+/** Text inside an IGDB query string */
+const igdbText = (s: string) => s.replace(/["\\]/g, " ").trim();
+
+export const igdb: Provider = {
+  id: "igdb",
+  name: "IGDB",
+  categoryKeys: ["video-game"],
+  setting: "IGDB_CLIENT_ID and IGDB_CLIENT_SECRET",
+  enabled: () => Boolean(igdbCreds().id && igdbCreds().secret),
+  imageHosts: ["images.igdb.com"],
+  hint: "Game title, any platform",
+  attribution: "Game details from IGDB.com.",
+  async search(query) {
+    const games = await igdbQuery<IgdbGame[]>(
+      "games",
+      `search "${igdbText(query)}"; fields name,first_release_date,cover.image_id,platforms.abbreviation,platforms.name; where version_parent = null; limit 12;`,
+    );
+    return games.map((g) => ({
+      id: String(g.id),
+      title: g.name,
+      year: g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : undefined,
+      subtitle: (g.platforms ?? []).map((p) => p.abbreviation || p.name).filter(Boolean).slice(0, 5).join(", ") || undefined,
+      thumb: igdbImage(g.cover?.image_id, "t_cover_small"),
+    }));
+  },
+  async details(id) {
+    if (!/^\d+$/.test(id)) throw new LookupError("Unknown IGDB id");
+    const [g] = await igdbQuery<IgdbGame[]>(
+      "games",
+      `fields name,summary,first_release_date,cover.image_id,genres.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name; where id = ${id};`,
+    );
+    if (!g) throw new LookupError("Not found");
+    const companies = (role: "developer" | "publisher") => [...new Set((g.involved_companies ?? []).filter((c) => c[role] && c.company?.name).map((c) => c.company!.name!))].join(", ") || undefined;
+    const date = igdbDate(g.first_release_date);
+    return {
+      title: g.name,
+      year: date ? Number(date.slice(0, 4)) : undefined,
+      description: g.summary || undefined,
+      coverUrl: igdbImage(g.cover?.image_id, "t_cover_big_2x"),
+      coverFallbacks: [igdbImage(g.cover?.image_id, "t_cover_big")].filter((u): u is string => Boolean(u)),
+      attributes: { b_developer: companies("developer"), b_publisher: companies("publisher"), b_genres: g.genres?.map((x) => x.name) },
+      edition: date ? { releaseDate: date } : undefined,
+      sourceLabel: `IGDB game ${id}`,
+    };
+  },
+};
+
+export const PROVIDERS: Provider[] = [steamStore, igdb, tmdb, musicbrainz, openlibrary];
 
 export function getProvider(id: string): Provider | undefined {
   return PROVIDERS.find((p) => p.id === id);

@@ -25,6 +25,7 @@ model Category {
   hasSeries    Boolean  @default(false)
   hasActivity  Boolean  @default(false)
   hasStatus    Boolean  @default(false)
+  inEverything Boolean  @default(true) // shown in the library's Everything view (off for e.g. furniture)
   activityVerb String? // e.g. "played", "worn"
   archived     Boolean  @default(false)
   createdAt    DateTime @default(now())
@@ -93,7 +94,7 @@ model WorkRelation {
   id     String @id @default(cuid())
   fromId String
   toId   String
-  type   String // expansion | dlc | remaster | remake | sequel | season | spin-off | soundtrack | adaptation
+  type   String // remaster | remake | season | spin-off | soundtrack | adaptation
 
   from Work @relation("RelationFrom", fields: [fromId], references: [id], onDelete: Cascade)
   to   Work @relation("RelationTo", fields: [toId], references: [id], onDelete: Cascade)
@@ -102,17 +103,15 @@ model WorkRelation {
 }
 
 model Edition {
-  id              String   @id @default(cuid())
-  workId          String
-  name            String
-  isDefault       Boolean  @default(false) // the hidden "Standard" edition for categories without editions
-  releaseDate     String? // free text: "2004", "2004-09-22"
-  barcode         String?
-  isbn            String?
-  catalogueNumber String?
-  cover           String?
-  attributes      String   @default("{}")
-  createdAt       DateTime @default(now())
+  id          String   @id @default(cuid())
+  workId      String
+  name        String
+  isDefault   Boolean  @default(false) // the hidden "Standard" edition for categories without editions
+  releaseDate String? // free text: "2004", "2004-09-22"
+  isbn        String?
+  cover       String?
+  attributes  String   @default("{}")
+  createdAt   DateTime @default(now())
 
   work     Work             @relation(fields: [workId], references: [id], onDelete: Cascade)
   copies   Copy[]
@@ -120,7 +119,6 @@ model Edition {
   wishlist WishlistItem[]
 
   @@index([workId])
-  @@index([barcode])
   @@index([isbn])
 }
 

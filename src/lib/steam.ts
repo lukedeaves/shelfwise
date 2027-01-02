@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { getJson } from "@/lib/lookup/http";
 import { steamCoverUrls, STEAM_IMAGE_HOSTS } from "@/lib/lookup/providers";
@@ -101,6 +101,8 @@ export async function syncSteam(): Promise<SyncResult> {
     }
     if (copyId) {
       await prisma.copy.update({ where: { id: copyId }, data: { syncedMinutes: minutes, lastPlayedAt, missingFromSource: false } });
+      // First time played since it was added: no longer "not started"
+      if (existing && existing.minutes === 0 && minutes > 0) await startedPlaying(prisma, { editions: { some: { copies: { some: { id: copyId } } } } });
     }
   }
 
@@ -323,7 +325,8 @@ export async function matchSteamGame(appId: number, workId: string, editionId?: 
   });
   await prisma.steamGame.update({ where: { appId }, data: { status: "matched", copyId: copy.id } });
   await fulfilWishes(prisma, workId, copy);
-  // Progress is left as it is: owning a game on Steam doesn't say whether you're playing it.
+  // Progress is otherwise left as it is, but time played means it's no longer "not started"
+  if (game.minutes > 0) await startedPlaying(prisma, { id: workId });
   return copy;
 }
 
@@ -341,7 +344,12 @@ async function editionForSteam(prisma: PrismaClient, workId: string, gameName: s
   return same ?? prisma.edition.create({ data: { workId, name, isDefault: false, attributes: "{}" } });
 }
 
-/** Add a Steam game to Shelfwise as a new video game, with its cover. */
+/** Clear "Not started" (and nothing else) from the item(s) matching `where`. */
+async function startedPlaying(prisma: PrismaClient, where: Prisma.WorkWhereInput) {
+  await prisma.work.updateMany({ where: { ...where, status: "backlog" }, data: { status: null } });
+}
+
+/** Add a Steam game to Shelfwise as a new video game: not started if never played, with its cover. */
 export async function createFromSteam(appId: number, { withCover = true } = {}) {
   const prisma = await db();
   const game = await prisma.steamGame.findUnique({ where: { appId } });
@@ -357,8 +365,9 @@ export async function createFromSteam(appId: number, { withCover = true } = {}) 
       sortTitle: sortTitleFor(title),
       slug: await uniqueSlug(prisma, title, null),
       cover,
-      // No progress until you set one: time played on Steam doesn't say whether it's on the go
-      status: null,
+      // Never played: not started. Played: no progress until you set one, since time on Steam
+      // doesn't say whether it's on the go, finished or dropped.
+      status: game.minutes > 0 ? null : "backlog",
       editions: { create: { name: "Standard", isDefault: true } },
     },
   });
