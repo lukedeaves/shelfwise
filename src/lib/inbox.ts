@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getCategory } from "@/lib/categories";
 import { applyImportRows, type ImportRow } from "@/lib/import-rows";
-import { createFromSteam, matchSteamGame, suggestMatch, type Suggestion } from "@/lib/steam";
+import { createFromSteam, matchSteamGame, packagingKey, suggestMatch, type Suggestion } from "@/lib/steam";
 
 /**
  * The Inbox: things waiting to be checked before they join the collection.
@@ -145,10 +145,27 @@ export const matchImport = (id: string, workId: string) => applyImport(id, workI
 export const createFromImport = (id: string) => applyImport(id, null);
 
 /** Accept a suggestion or add as new, whichever source the entry came from. */
-export async function resolveEntry(entry: InboxEntry, action: "accept" | "create") {
+/**
+ * Video games by packagingKey, so adding Steam games in bulk puts releases of one game
+ * that differ only in packaging (GOTY, GOTY Enhanced) on one item as separate editions.
+ * Kept up to date as games are added, so two in the same batch still end up together.
+ */
+export async function steamPackagingIndex(): Promise<Map<string, string>> {
+  const prisma = await db();
+  const works = await prisma.work.findMany({ where: { category: { key: "video-game" } }, select: { id: true, title: true }, orderBy: { createdAt: "asc" } });
+  const index = new Map<string, string>();
+  for (const w of works) if (!index.has(packagingKey(w.title))) index.set(packagingKey(w.title), w.id);
+  return index;
+}
+
+export async function resolveEntry(entry: InboxEntry, action: "accept" | "create", packaging?: Map<string, string>) {
   if (entry.from === "steam") {
-    if (action === "accept" && entry.suggestion) await matchSteamGame(entry.appId!, entry.suggestion.workId, entry.suggestion.editionId);
-    else await createFromSteam(entry.appId!);
+    if (action === "accept" && entry.suggestion) return void (await matchSteamGame(entry.appId!, entry.suggestion.workId, entry.suggestion.editionId));
+    const key = packagingKey(entry.title);
+    const same = packaging?.get(key);
+    if (same) return void (await matchSteamGame(entry.appId!, same));
+    const work = await createFromSteam(entry.appId!);
+    packaging?.set(key, work.id);
   } else {
     if (action === "accept" && entry.suggestion) return void (await matchImport(entry.id, entry.suggestion.workId));
     // Something with the same title and year may have been added a moment ago (another file, or this batch)

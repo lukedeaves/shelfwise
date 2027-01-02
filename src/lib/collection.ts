@@ -251,6 +251,7 @@ export async function getWorkDetail(slug: string, { includePrivate = true }: { i
       includedIn: { include: { edition: { include: { work: { select: refSelect }, copies: { where: { state: "owned" }, select: { id: true } } } } } },
       activities: { include: { copy: { include: { edition: true, storefront: true, platform: true, format: true } } }, orderBy: { date: "desc" } },
       wishlist: { where: { fulfilledAt: null }, include: { edition: true, platform: true, storefront: true, format: true }, orderBy: { priority: "asc" } },
+      addOns: { orderBy: [{ kind: "asc" }, { name: "asc" }] },
     },
   });
   if (!w) return null;
@@ -327,6 +328,7 @@ export async function getWorkDetail(slug: string, { includePrivate = true }: { i
         })),
       })),
     })),
+    addOns: w.addOns.map((a) => ({ id: a.id, name: a.name, kind: a.kind, owned: a.owned, steamAppId: a.steamAppId, notes: a.notes })),
     relations: [
       ...w.relationsFrom.map((r) => ({ id: r.id, type: r.type, direction: "from" as const, work: toRef(r.to) })),
       ...w.relationsTo.map((r) => ({ id: r.id, type: r.type, direction: "to" as const, work: toRef(r.from) })),

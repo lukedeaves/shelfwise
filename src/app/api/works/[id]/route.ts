@@ -1,3 +1,4 @@
+import { releaseSteamGames } from "@/lib/steam";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { isEditor, requireEditor } from "@/lib/auth";
@@ -51,6 +52,7 @@ export const DELETE = handle(async (_req: NextRequest, { params }: Ctx) => {
   if (denied) return denied;
   const prisma = await db();
   const { id } = await params;
+  await releaseSteamGames(prisma, { edition: { workId: id } });
   await prisma.work.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 });

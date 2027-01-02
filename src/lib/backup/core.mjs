@@ -5,7 +5,7 @@
 // A backup contains:
 //   shelfwise.db                       consistent snapshot of the database (full restore)
 //   items/<category>/<slug>.json       one readable file per item, with its editions,
-//                                      copies, loans, activity, wishlist and links
+//                                      copies, loans, activity, wishlist, add-ons and links
 //   categories.json                    categories and their fields
 //   series.json, lists.json
 //   uploads/                           every photo and cover
@@ -50,7 +50,7 @@ export async function buildJsonFiles(dbFile) {
   /** @param {string} sql */
   const rows = async (sql) => /** @type {Record<string, any>[]} */ ((await db.execute(sql)).rows);
   try {
-    const [categories, fields, works, editions, contents, copies, loans, activity, wishlist, relations, series, entries, platforms, storefronts, formats, locations] =
+    const [categories, fields, works, editions, contents, copies, loans, activity, wishlist, relations, series, entries, platforms, storefronts, formats, locations, addOns] =
       await Promise.all([
         rows(`SELECT * FROM "Category" ORDER BY "position", "name"`),
         rows(`SELECT * FROM "FieldDefinition" ORDER BY "position", "label"`),
@@ -68,6 +68,7 @@ export async function buildJsonFiles(dbFile) {
         rows(`SELECT * FROM "Storefront" ORDER BY "position", "name"`),
         rows(`SELECT * FROM "Format" ORDER BY "position", "name"`),
         rows(`SELECT * FROM "Location" ORDER BY "position", "name"`),
+        rows(`SELECT * FROM "AddOn" ORDER BY "kind", "name", "id"`),
       ]);
 
     const nameOf = (/** @type {Record<string, any>[]} */ list) => {
@@ -138,7 +139,7 @@ export async function buildJsonFiles(dbFile) {
           })),
           activity: activity
             .filter((a) => a.workId === w.id)
-            .map((a) => ({ date: date(a.date), minutes: num(a.minutes), note: a.note, completed: bool(a.completed), copy: a.copyId })),
+            .map((a) => ({ date: date(a.date), minutes: num(a.minutes), note: a.note, completed: bool(a.completed), copy: a.copyId, place: a.place ?? null })),
           wishlist: wishlist
             .filter((x) => x.workId === w.id)
             .map((x) => ({
@@ -152,6 +153,9 @@ export async function buildJsonFiles(dbFile) {
               createdAt: date(x.createdAt),
               fulfilledAt: date(x.fulfilledAt),
             })),
+          addOns: addOns
+            .filter((a) => a.workId === w.id)
+            .map((a) => ({ name: a.name, kind: a.kind, owned: bool(a.owned), steamAppId: num(a.steamAppId), notes: a.notes })),
           links: relations
             .filter((r) => r.fromId === w.id || r.toId === w.id)
             .map((r) => (r.fromId === w.id ? { is: r.type, of: slug(r.toId) } : { has: r.type, item: slug(r.fromId) })),

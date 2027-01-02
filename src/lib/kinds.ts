@@ -274,6 +274,19 @@ export const RELATION_TYPES = [
   { value: "adaptation", label: "Adaptation of", inverse: "Adaptations" },
 ] as const;
 
+/** Extras kept on an item's page instead of being items of their own. */
+export const ADD_ON_KINDS = [
+  { value: "dlc", label: "DLC" },
+  { value: "expansion", label: "Expansion" },
+  { value: "soundtrack", label: "Soundtrack" },
+  { value: "other", label: "Other" },
+] as const;
+
+export const addOnKindLabel = (kind: string) => ADD_ON_KINDS.find((k) => k.value === kind)?.label ?? "Other";
+
+/** Built-in categories whose items get an Add-ons panel (others show it once they have some). */
+export const ADD_ON_CATEGORIES: string[] = ["video-game", "board-game"];
+
 export const COVER_SHAPES: { value: CoverShape; label: string; ratio: string }[] = [
   { value: "portrait", label: "Box (3:4)", ratio: "3 / 4" },
   { value: "poster", label: "Poster or book (2:3)", ratio: "2 / 3" },

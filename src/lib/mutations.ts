@@ -175,3 +175,99 @@ export async function fulfilWishes(
 }
 
 export type { Attributes };
+
+/**
+ * Merge one item into another: two entries that are really the same thing, such as
+ * Borderlands GOTY and GOTY Enhanced imported from Steam separately. Everything moves
+ * to `intoId`, then `fromId` is deleted:
+ *  - its editions become editions of the other (its main one named after the difference
+ *    in titles), each keeping its copies, so Steam play time stays with each copy;
+ *    for categories without editions the copies join the main edition;
+ *  - activity, wishlist entries, add-ons, series places, links and "included in" entries;
+ *  - details the other item hasn't got (year, cover, description, rating, progress,
+ *    custom fields); notes from both are kept.
+ */
+export async function mergeWorks(prisma: PrismaClient, fromId: string, intoId: string, editionName: (fromTitle: string, intoTitle: string) => string) {
+  if (fromId === intoId) throw new InputError("Choose a different item to merge into");
+  const [from, into] = await Promise.all([
+    prisma.work.findUnique({ where: { id: fromId }, include: { editions: true, category: true } }),
+    prisma.work.findUnique({ where: { id: intoId }, include: { editions: true } }),
+  ]);
+  if (!from || !into) throw new InputError("That item no longer exists");
+  if (from.categoryId !== into.categoryId) throw new InputError("Both items need to be in the same category");
+
+  return prisma.$transaction(async (tx) => {
+    // Editions and copies
+    if (from.category.hasEditions) {
+      const taken = new Set(into.editions.map((e) => e.name.toLowerCase()));
+      for (const e of from.editions) {
+        let name = e.isDefault || e.name === "Standard" ? editionName(from.title, into.title) : e.name;
+        for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${name.replace(/ \(\d+\)$/, "")} (${n})`;
+        taken.add(name.toLowerCase());
+        await tx.edition.update({ where: { id: e.id }, data: { workId: intoId, isDefault: false, name } });
+      }
+    } else {
+      const main =
+        into.editions.find((e) => e.isDefault) ?? into.editions[0] ?? (await tx.edition.create({ data: { workId: intoId, name: "Standard", isDefault: true, attributes: "{}" } }));
+      for (const e of from.editions) {
+        await tx.copy.updateMany({ where: { editionId: e.id }, data: { editionId: main.id } });
+        for (const c of await tx.editionContent.findMany({ where: { editionId: e.id } })) {
+          const dupe = c.workId === intoId || (await tx.editionContent.findUnique({ where: { editionId_workId: { editionId: main.id, workId: c.workId } } }));
+          if (!dupe) await tx.editionContent.create({ data: { editionId: main.id, workId: c.workId } });
+        }
+        await tx.wishlistItem.updateMany({ where: { editionId: e.id }, data: { editionId: null } });
+        await tx.edition.delete({ where: { id: e.id } });
+      }
+    }
+
+    // An edition that listed the other item as included would now include its own item
+    await tx.editionContent.deleteMany({ where: { workId: intoId, edition: { workId: intoId } } });
+
+    // Everything else that points at the item
+    await tx.activity.updateMany({ where: { workId: fromId }, data: { workId: intoId } });
+    await tx.wishlistItem.updateMany({ where: { workId: fromId }, data: { workId: intoId } });
+    for (const a of await tx.addOn.findMany({ where: { workId: fromId } })) {
+      const dupe = a.steamAppId !== null && (await tx.addOn.findFirst({ where: { workId: intoId, steamAppId: a.steamAppId } }));
+      if (dupe) await tx.addOn.update({ where: { id: dupe.id }, data: { owned: dupe.owned || a.owned } });
+      else await tx.addOn.update({ where: { id: a.id }, data: { workId: intoId } });
+    }
+    for (const s of await tx.seriesEntry.findMany({ where: { workId: fromId } })) {
+      const dupe = await tx.seriesEntry.findUnique({ where: { seriesId_workId: { seriesId: s.seriesId, workId: intoId } } });
+      if (!dupe) await tx.seriesEntry.update({ where: { id: s.id }, data: { workId: intoId } });
+    }
+    for (const r of await tx.workRelation.findMany({ where: { OR: [{ fromId }, { toId: fromId }] } })) {
+      const a = r.fromId === fromId ? intoId : r.fromId;
+      const b = r.toId === fromId ? intoId : r.toId;
+      if (a === b) continue;
+      const dupe = await tx.workRelation.findUnique({ where: { fromId_toId_type: { fromId: a, toId: b, type: r.type } } });
+      if (!dupe) await tx.workRelation.update({ where: { id: r.id }, data: { fromId: a, toId: b } });
+    }
+    for (const c of await tx.editionContent.findMany({ where: { workId: fromId }, include: { edition: true } })) {
+      if (c.edition.workId === intoId) continue; // the other item would include itself
+      const dupe = await tx.editionContent.findUnique({ where: { editionId_workId: { editionId: c.editionId, workId: intoId } } });
+      if (!dupe) await tx.editionContent.update({ where: { id: c.id }, data: { workId: intoId } });
+    }
+
+    // Details the other item hasn't got
+    const attributes = { ...parseAttributes(from.attributes), ...parseAttributes(into.attributes) };
+    const notes = [into.notes, from.notes].filter((n) => n && n.trim()).filter((n, i, all) => all.indexOf(n) === i).join("\n\n") || null;
+    await tx.work.update({
+      where: { id: intoId },
+      data: {
+        year: into.year ?? from.year,
+        description: into.description ?? from.description,
+        cover: into.cover ?? from.cover,
+        rating: into.rating ?? from.rating,
+        status: into.status ?? from.status,
+        favourite: into.favourite || from.favourite,
+        hoursOffset: into.hoursOffset + from.hoursOffset,
+        achievementsDone: into.achievementsDone ?? from.achievementsDone,
+        achievementsTotal: into.achievementsTotal ?? from.achievementsTotal,
+        attributes: JSON.stringify(attributes),
+        notes,
+      },
+    });
+    await tx.work.delete({ where: { id: fromId } });
+    return { id: into.id, slug: into.slug };
+  });
+}

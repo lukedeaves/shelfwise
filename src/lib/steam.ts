@@ -73,6 +73,7 @@ export async function syncSteam(): Promise<SyncResult> {
   const byId = new Map(known.map((g) => [g.appId, g]));
   const copies = await prisma.copy.findMany({ where: { externalSource: "steam" }, select: { id: true, externalId: true } });
   const copyByApp = new Map(copies.map((c) => [c.externalId, c.id]));
+  const copyIds = new Set(copies.map((c) => c.id));
   const now = new Date();
   let added = 0;
   let updated = 0;
@@ -83,7 +84,10 @@ export async function syncSteam(): Promise<SyncResult> {
     const lastPlayedAt = g.rtime_last_played ? new Date(g.rtime_last_played * 1000) : null;
     const name = (g.name ?? `Steam app ${g.appid}`).slice(0, 300);
     const existing = byId.get(g.appid);
-    const copyId = existing?.copyId ?? copyByApp.get(String(g.appid)) ?? null;
+    // A matched copy that has since been deleted (with its item): the game goes back to the Inbox
+    const linked = existing?.copyId && copyIds.has(existing.copyId) ? existing.copyId : null;
+    const unlinked = Boolean(existing?.copyId && !linked);
+    const copyId = linked ?? copyByApp.get(String(g.appid)) ?? null;
     if (!existing) {
       await prisma.steamGame.create({
         data: { appId: g.appid, name, minutes, lastPlayedAt, status: copyId ? "matched" : "pending", copyId, firstSeen: now, lastSeen: now },
@@ -91,8 +95,9 @@ export async function syncSteam(): Promise<SyncResult> {
       added++;
     } else {
       const changed = existing.minutes !== minutes || existing.name !== name || existing.missing || (existing.lastPlayedAt?.getTime() ?? 0) !== (lastPlayedAt?.getTime() ?? 0);
-      await prisma.steamGame.update({ where: { appId: g.appid }, data: { name, minutes, lastPlayedAt, missing: false, lastSeen: now, ...(copyId && !existing.copyId ? { copyId, status: "matched" } : {}) } });
-      if (changed) updated++;
+      const link = copyId && copyId !== existing.copyId ? { copyId, status: "matched" } : unlinked && !copyId ? { copyId: null, status: existing.status === "ignored" ? "ignored" : "pending" } : {};
+      await prisma.steamGame.update({ where: { appId: g.appid }, data: { name, minutes, lastPlayedAt, missing: false, lastSeen: now, ...link } });
+      if (changed || unlinked) updated++;
     }
     if (copyId) {
       await prisma.copy.update({ where: { id: copyId }, data: { syncedMinutes: minutes, lastPlayedAt, missingFromSource: false } });
@@ -104,12 +109,18 @@ export async function syncSteam(): Promise<SyncResult> {
   const gone = known.filter((g) => !seen.has(g.appId) && !g.missing);
   for (const g of gone) {
     await prisma.steamGame.update({ where: { appId: g.appId }, data: { missing: true } });
-    if (g.copyId) await prisma.copy.updateMany({ where: { id: g.copyId }, data: { missingFromSource: true } });
+    if (g.copyId) await prisma.copy.updateMany({ where: { id: g.copyId }, data: { missingFromSource: true } }); // updateMany: the copy may be gone
   }
 
   const at = now.toISOString();
   await prisma.setting.upsert({ where: { key: "steam-last-sync" }, update: { value: at }, create: { key: "steam-last-sync", value: at } });
   return { total: games.length, added, updated, missing: gone.length, at };
+}
+
+/** Steam games matched to copies that are being deleted go back to the Inbox. */
+export async function releaseSteamGames(prisma: PrismaClient, where: { editionId?: string; edition?: { workId: string } }) {
+  const copies = await prisma.copy.findMany({ where: { ...where, externalSource: "steam" }, select: { id: true } });
+  if (copies.length) await prisma.steamGame.updateMany({ where: { copyId: { in: copies.map((c) => c.id) } }, data: { status: "pending", copyId: null } });
 }
 
 // ─── Matching ──────────────────────────────────────────────────────────────
@@ -151,6 +162,37 @@ function numbersIn(s: string): string {
   const words = normaliseTitle(s).split(" ");
   const found = words.flatMap((w, i) => (/^\d+$/.test(w) ? [Number(w)] : i > 0 && ROMAN[w] ? [ROMAN[w]] : []));
   return [...new Set(found)].sort((x, y) => x - y).join(",");
+}
+
+// Words that only say how a game was packaged. Unlike EDITION_WORDS, no remaster or
+// anniversary words: a remaster is usually its own game.
+const PACKAGING_WORDS = /\b(game of the year|goty|gold|complete|definitive|deluxe|ultimate|enhanced|collection|collector'?s|legendary|special|premium|standard|digital|edition)\b/g;
+
+/**
+ * The same for two releases of one game that differ only in packaging:
+ * "Borderlands Game of the Year" and "Borderlands Game of the Year Enhanced",
+ * but not "Rome: Total War" and "Total War: Rome Remastered".
+ */
+export function packagingKey(title: string): string {
+  const words = normaliseTitle(title).replace(PACKAGING_WORDS, " ").split(/\s+/).filter(Boolean);
+  return words.length ? `${numbersIn(title)}|${[...new Set(words)].sort().join(" ")}` : `=${normaliseTitle(title)}`;
+}
+
+/**
+ * What to call the edition a Steam game becomes on an item with a different title:
+ * the words after the item's title ("Enhanced"), or the whole Steam title.
+ */
+export function editionNameFor(gameName: string, workTitle: string): string {
+  const clean = gameName.replace(/[™®©]/g, "").replace(/\s+/g, " ").trim();
+  const words = clean.split(" ");
+  const target = normaliseTitle(workTitle);
+  for (let i = 1; i < words.length; i++) {
+    if (normaliseTitle(words.slice(0, i).join(" ")) === target) {
+      const rest = words.slice(i).join(" ").replace(/^[\s\-–—:]+/, "").trim();
+      if (rest) return rest.slice(0, 200);
+    }
+  }
+  return clean.slice(0, 200);
 }
 
 function dice(a: Set<string>, b: Set<string>): number {
@@ -265,7 +307,7 @@ export async function matchSteamGame(appId: number, workId: string, editionId?: 
   if (game.copyId && (await prisma.copy.findUnique({ where: { id: game.copyId } }))) throw new SteamError("Already matched");
   let edition = editionId ? await prisma.edition.findUnique({ where: { id: editionId } }) : null;
   if (edition && edition.workId !== workId) throw new SteamError("That edition belongs to something else");
-  if (!edition) edition = await defaultEdition(prisma, workId);
+  if (!edition) edition = await editionForSteam(prisma, workId, game.name);
   const defaults = await steamCopyDefaults(prisma);
   const copy = await prisma.copy.create({
     data: {
@@ -283,6 +325,20 @@ export async function matchSteamGame(appId: number, workId: string, editionId?: 
   await fulfilWishes(prisma, workId, copy);
   // Progress is left as it is: owning a game on Steam doesn't say whether you're playing it
   return copy;
+}
+
+/**
+ * Where a Steam game goes on an item: the main edition when the titles agree, otherwise
+ * an edition of its own named after the difference (GOTY Enhanced beside GOTY), so each
+ * release keeps its own copy and play time. Categories without editions use the main one.
+ */
+async function editionForSteam(prisma: PrismaClient, workId: string, gameName: string) {
+  const work = await prisma.work.findUnique({ where: { id: workId }, include: { category: true, editions: true } });
+  if (!work) throw new SteamError("That item no longer exists");
+  if (!work.category.hasEditions || normaliseTitle(gameName) === normaliseTitle(work.title)) return defaultEdition(prisma, workId);
+  const name = editionNameFor(gameName, work.title);
+  const same = work.editions.find((e) => normaliseTitle(e.name) === normaliseTitle(name));
+  return same ?? prisma.edition.create({ data: { workId, name, isDefault: false, attributes: "{}" } });
 }
 
 /** Add a Steam game to Shelfwise as a new video game, with its cover. */

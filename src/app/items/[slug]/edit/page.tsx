@@ -4,6 +4,7 @@ import { getWorkDetail } from "@/lib/collection";
 import { ItemForm } from "@/components/forms/item-form";
 import { PageTitle } from "@/components/ui";
 import { DeleteWorkButton } from "@/components/item/delete-work";
+import { MergeWorkButton } from "@/components/item/merge-work";
 
 export const metadata = { title: "Edit" };
 
@@ -14,7 +15,12 @@ export default async function EditItemPage({ params }: { params: Promise<{ slug:
   if (!w) notFound();
   return (
     <div className="mx-auto max-w-4xl">
-      <PageTitle title={`Edit ${w.title}`} description="Editions, copies and the wishlist are changed on the item's page." actions={<DeleteWorkButton id={w.id} title={w.title} />} />
+      <PageTitle title={`Edit ${w.title}`} description="Editions, copies and the wishlist are changed on the item's page." actions={
+          <>
+            <MergeWorkButton id={w.id} title={w.title} categoryId={w.categoryId} />
+            <DeleteWorkButton id={w.id} title={w.title} />
+          </>
+        } />
       <ItemForm
         mode="edit"
         initial={{

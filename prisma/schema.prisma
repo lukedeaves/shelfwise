@@ -82,6 +82,7 @@ model Work {
   activities    Activity[]
   wishlist      WishlistItem[]
   includedIn    EditionContent[]
+  addOns        AddOn[]
 
   @@index([categoryId])
   @@index([sortTitle])
@@ -290,6 +291,23 @@ model Loan {
 }
 
 // ─── Steam sync ────────────────────────────────────────────────────────────
+
+/// DLC, expansion packs, soundtracks and other extras for a work, kept on the work's
+/// page rather than as items of their own, so they don't fill up the library.
+model AddOn {
+  id         String   @id @default(cuid())
+  workId     String
+  name       String
+  kind       String   @default("dlc") // dlc | expansion | soundtrack | other
+  owned      Boolean  @default(true)
+  steamAppId Int? // when it came from the Steam store's list for the game
+  notes      String?
+  createdAt  DateTime @default(now())
+  work       Work     @relation(fields: [workId], references: [id], onDelete: Cascade)
+
+  @@unique([workId, steamAppId])
+  @@index([workId])
+}
 
 model SteamGame {
   appId        Int       @id

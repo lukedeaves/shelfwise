@@ -1,3 +1,4 @@
+import { releaseSteamGames } from "@/lib/steam";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireEditor } from "@/lib/auth";
@@ -34,6 +35,7 @@ export const DELETE = handle(async (_req: NextRequest, { params }: Ctx) => {
   if (!edition) return notFound();
   const count = await prisma.edition.count({ where: { workId: edition.workId } });
   if (count <= 1) return bad("Every item keeps at least one edition. Delete the item instead.");
+  await releaseSteamGames(prisma, { editionId: id });
   await prisma.edition.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 });

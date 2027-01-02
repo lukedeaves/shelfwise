@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {themeScript("shelfwise-theme")}
         </Script>
       </head>
-      <body className="min-h-screen font-sans">
+      <body className="min-h-screen overflow-x-clip font-sans">
         <div className="app-backdrop pointer-events-none fixed inset-0 -z-10" aria-hidden="true" />
         <ThemeProvider storageKey="shelfwise-theme">
           <EditorProvider isEditor={editor}>

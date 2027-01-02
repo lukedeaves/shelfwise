@@ -10,9 +10,10 @@ import { formatFieldValue } from "@/lib/fields";
 import { categoryStyle, paletteOf } from "@/lib/palette";
 import { CategoryIcon } from "@/lib/icons";
 import { Cover } from "@/components/covers/cover";
-import { Backdrop } from "@/components/covers/backdrop";
+import { Backdrop } from "home-design";
 import { StatusBadge, Card, Tag } from "@/components/ui";
 import { CopiesSection } from "@/components/item/copies-section";
+import { AddOnsPanel } from "@/components/item/add-ons-panel";
 import { ActivitySection, ItemQuickControls, RelatedPanel, SeriesPanel, WishlistPanel } from "@/components/item/item-panels";
 import { formatHours, relativeDay } from "@/lib/utils";
 
@@ -110,6 +111,7 @@ export default async function ItemPage({ params }: Props) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
           <CopiesSection work={work} category={category} />
+          <AddOnsPanel work={work} categoryKey={category.key} />
           {(work.description || work.notes || longFacts.length > 0) && (
             <Card title="About">
               <div className="space-y-4 text-sm leading-relaxed">
