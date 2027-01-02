@@ -1,5 +1,6 @@
 import { getJson, throttle, yearOf } from "./http";
 import { LookupError, type LookupCandidate, type Provider } from "./types";
+import { steamAppDetails, yearOfSteamDate } from "@/lib/steam-details";
 
 const decode = (s: string) =>
   s
@@ -198,16 +199,35 @@ export const openlibrary: Provider = {
 
 // ─── TMDB (films and TV) ───────────────────────────────────────────────────
 
-const TMDB = "https://api.themoviedb.org/3";
+/** TMDB_API_BASE is only for tests (a stand-in server); everyone else uses TMDB itself. */
+const tmdbBase = () => (process.env.TMDB_API_BASE?.trim() || "https://api.themoviedb.org/3").replace(/\/$/, "");
 
-function tmdbFetch<T>(path: string): Promise<T> {
-  const key = process.env.TMDB_API_KEY?.trim();
-  if (!key) throw new LookupError("TMDB isn't set up. Add TMDB_API_KEY to .env.");
-  // Accepts either the short "API key" or the long "API read access token"
+/** The key as pasted into .env, tidied: quotes, a "Bearer " prefix or spaces are dropped. */
+export function tmdbKey(): string {
+  return (process.env.TMDB_API_KEY ?? "")
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/^Bearer\s+/i, "")
+    .replace(/\s+/g, "");
+}
+
+async function tmdbFetch<T>(path: string): Promise<T> {
+  const key = tmdbKey();
+  if (!key) throw new LookupError("TMDB isn't set up. Add TMDB_API_KEY to .env and restart Shelfwise.");
+  // Accepts either the short "API key" (32 characters) or the long "API Read Access Token"
   const sep = path.includes("?") ? "&" : "?";
-  return key.length > 60
-    ? getJson<T>(`${TMDB}${path}`, { headers: { Authorization: `Bearer ${key}` } })
-    : getJson<T>(`${TMDB}${path}${sep}api_key=${encodeURIComponent(key)}`);
+  try {
+    return key.length > 60
+      ? await getJson<T>(`${tmdbBase()}${path}`, { headers: { Authorization: `Bearer ${key}` } })
+      : await getJson<T>(`${tmdbBase()}${path}${sep}api_key=${encodeURIComponent(key)}`);
+  } catch (err) {
+    if (err instanceof LookupError && /refused/.test(err.message)) {
+      throw new LookupError(
+        "TMDB didn't accept the key. In .env, TMDB_API_KEY should be the “API Key” or the “API Read Access Token” from themoviedb.org → Settings → API, then restart Shelfwise.",
+      );
+    }
+    throw err;
+  }
 }
 
 type TmdbResult = { id: number; media_type?: string; title?: string; name?: string; release_date?: string; first_air_date?: string; poster_path?: string | null };
@@ -223,7 +243,13 @@ type TmdbTv = {
   created_by?: { name: string }[];
   poster_path?: string | null;
   credits?: TmdbCredits;
+  /** The cast across every season, ordered by how many episodes each appears in */
+  aggregate_credits?: { cast?: { name: string; total_episode_count?: number }[] };
+  last_episode_to_air?: { runtime?: number | null } | null;
 };
+
+/** TMDB files documentaries as a genre; Shelfwise has them as a type. */
+const tmdbType = (genres: { name: string }[] | undefined, otherwise: string) => (genres?.some((g) => g.name === "Documentary") ? "documentary" : otherwise);
 
 const poster = (p: string | null | undefined, size = "w500") => (p ? `https://image.tmdb.org/t/p/${size}${p}` : undefined);
 
@@ -232,7 +258,7 @@ export const tmdb: Provider = {
   name: "TMDB",
   categoryKeys: ["film-tv"],
   setting: "TMDB_API_KEY",
-  enabled: () => Boolean(process.env.TMDB_API_KEY?.trim()),
+  enabled: () => Boolean(tmdbKey()),
   imageHosts: ["image.tmdb.org"],
   hint: "Film or TV series title",
   attribution: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
@@ -260,7 +286,7 @@ export const tmdb: Provider = {
         description: d.overview || undefined,
         coverUrl: poster(d.poster_path),
         attributes: {
-          b_type: "film",
+          b_type: tmdbType(d.genres, "film"),
           b_director: d.credits?.crew?.filter((c) => c.job === "Director").map((c) => c.name).join(", ") || undefined,
           b_cast: d.credits?.cast?.slice(0, 8).map((c) => c.name),
           b_runtime: d.runtime || undefined,
@@ -269,17 +295,19 @@ export const tmdb: Provider = {
         sourceLabel: `TMDB film ${m[2]}`,
       };
     }
-    const d = await tmdbFetch<TmdbTv>(`/tv/${m[2]}?append_to_response=credits&language=en-GB`);
+    const d = await tmdbFetch<TmdbTv>(`/tv/${m[2]}?append_to_response=aggregate_credits,credits&language=en-GB`);
+    const cast = d.aggregate_credits?.cast?.length ? d.aggregate_credits.cast : d.credits?.cast;
     return {
       title: d.name,
       year: yearOf(d.first_air_date),
       description: d.overview || undefined,
       coverUrl: poster(d.poster_path),
       attributes: {
-        b_type: "tv-series",
+        b_type: tmdbType(d.genres, "tv-series"),
         b_director: d.created_by?.map((c) => c.name).join(", ") || undefined,
-        b_cast: d.credits?.cast?.slice(0, 8).map((c) => c.name),
-        b_runtime: d.episode_run_time?.[0] || undefined,
+        b_cast: cast?.slice(0, 8).map((c) => c.name),
+        // TMDB has stopped filling episode_run_time for many series; the latest episode's length is the fallback
+        b_runtime: d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || undefined,
         b_seasons: d.number_of_seasons || undefined,
         b_genres: d.genres?.map((g) => g.name),
       },
@@ -291,21 +319,6 @@ export const tmdb: Provider = {
 // ─── Steam Store (video games; no key needed) ──────────────────────────────
 
 type SteamSearch = { items?: { id: number; name: string; tiny_image?: string; type?: string }[] };
-type SteamAppDetails = Record<
-  string,
-  {
-    success: boolean;
-    data?: {
-      name: string;
-      short_description?: string;
-      developers?: string[];
-      publishers?: string[];
-      genres?: { description: string }[];
-      release_date?: { date?: string };
-      header_image?: string;
-    };
-  }
->;
 
 export function steamCoverUrls(appId: number | string): string[] {
   return [
@@ -338,21 +351,21 @@ export const steamStore: Provider = {
   },
   async details(id) {
     if (!/^\d{1,10}$/.test(id)) throw new LookupError("Unknown Steam app");
-    const data = await getJson<SteamAppDetails>(`https://store.steampowered.com/api/appdetails?appids=${id}&l=english&cc=gb`);
-    const d = data[id]?.success ? data[id].data : undefined;
+    const d = await steamAppDetails(Number(id));
     if (!d) throw new LookupError("Steam has no details for that game");
     const urls = steamCoverUrls(id);
     return {
-      title: decode(d.name),
-      year: yearOf(d.release_date?.date),
-      description: d.short_description ? decode(d.short_description) : undefined,
+      title: d.name,
+      year: yearOfSteamDate(d) ?? undefined,
+      description: d.description ?? undefined,
       coverUrl: urls[0],
-      coverFallbacks: [...urls.slice(1), ...(d.header_image ? [d.header_image] : [])],
+      coverFallbacks: [...urls.slice(1), ...(d.headerImage ? [d.headerImage] : [])],
       attributes: {
-        b_developer: d.developers?.join(", ") || undefined,
-        b_publisher: d.publishers?.join(", ") || undefined,
-        b_genres: d.genres?.map((g) => g.description),
+        b_developer: d.developers.join(", ") || undefined,
+        b_publisher: d.publishers.join(", ") || undefined,
+        b_genres: d.genres.length ? d.genres : undefined,
       },
+      edition: d.releaseDate ? { releaseDate: d.releaseDate } : undefined,
       sourceLabel: `Steam app ${id}`,
     };
   },

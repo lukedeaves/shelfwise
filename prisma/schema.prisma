@@ -74,10 +74,10 @@ model Work {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  category      Category        @relation(fields: [categoryId], references: [id])
+  category      Category         @relation(fields: [categoryId], references: [id])
   editions      Edition[]
-  relationsFrom WorkRelation[]  @relation("RelationFrom")
-  relationsTo   WorkRelation[]  @relation("RelationTo")
+  relationsFrom WorkRelation[]   @relation("RelationFrom")
+  relationsTo   WorkRelation[]   @relation("RelationTo")
   seriesEntries SeriesEntry[]
   activities    Activity[]
   wishlist      WishlistItem[]
@@ -137,27 +137,28 @@ model EditionContent {
 }
 
 model Copy {
-  id           String    @id @default(cuid())
-  editionId    String
-  formatId     String?
-  platformId   String?
-  storefrontId String?
-  locationId   String?
-  condition    String? // mint | very-good | good | fair | poor
-  state        String    @default("owned") // owned | sold | given-away | lost
-  acquiredOn   DateTime?
-  price        Int? // minor units (pence)
-  source       String? // where it came from
-  notes        String?
-  photos       String    @default("[]") // JSON string[]
-  attributes   String    @default("{}")
+  id                String    @id @default(cuid())
+  editionId         String
+  formatId          String?
+  platformId        String?
+  storefrontId      String?
+  locationId        String?
+  condition         String? // mint | very-good | good | fair | poor
+  state             String    @default("owned") // owned | sold | given-away | lost
+  acquiredOn        DateTime?
+  price             Int? // minor units (pence)
+  source            String? // where it came from
+  notes             String?
+  photos            String    @default("[]") // JSON string[]
+  attributes        String    @default("{}")
   // Synced from an outside service (currently Steam)
-  externalSource String?
-  externalId     String?
-  syncedMinutes  Int?
-  lastPlayedAt   DateTime?
-  missingFromSource Boolean @default(false)
-  createdAt    DateTime  @default(now())
+  externalSource    String?
+  externalId        String?
+  syncedMinutes     Int?
+  lastPlayedAt      DateTime?
+  missingFromSource Boolean   @default(false)
+  detailsFetchedAt  DateTime? // when its details were last filled in from the Steam store
+  createdAt         DateTime  @default(now())
 
   edition    Edition     @relation(fields: [editionId], references: [id], onDelete: Cascade)
   format     Format?     @relation(fields: [formatId], references: [id], onDelete: SetNull)
@@ -175,29 +176,29 @@ model Copy {
 // `categories` is a JSON array of category ids the entry applies to; [] = none chosen yet.
 
 model Platform {
-  id         String @id @default(cuid())
-  name       String @unique
-  position   Int    @default(0)
-  categories String @default("[]")
+  id         String         @id @default(cuid())
+  name       String         @unique
+  position   Int            @default(0)
+  categories String         @default("[]")
   copies     Copy[]
   wishlist   WishlistItem[]
 }
 
 model Storefront {
-  id         String @id @default(cuid())
-  name       String @unique
-  position   Int    @default(0)
-  categories String @default("[]")
+  id         String         @id @default(cuid())
+  name       String         @unique
+  position   Int            @default(0)
+  categories String         @default("[]")
   copies     Copy[]
   wishlist   WishlistItem[]
 }
 
 model Format {
-  id         String  @id @default(cuid())
-  name       String  @unique
-  position   Int     @default(0)
-  categories String  @default("[]")
-  physical   Boolean @default(true)
+  id         String         @id @default(cuid())
+  name       String         @unique
+  position   Int            @default(0)
+  categories String         @default("[]")
+  physical   Boolean        @default(true)
   copies     Copy[]
   wishlist   WishlistItem[]
 }

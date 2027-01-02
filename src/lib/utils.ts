@@ -60,3 +60,8 @@ export function toDateInput(d: Date | string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
+
+/** For a name inside a sentence: "Film or TV series" → "film or TV series" (words in capitals, like TV or DVD, stay). */
+export function inSentence(name: string): string {
+  return name.replace(/\b([A-Z])([a-z]*)\b/g, (_w, first: string, rest: string) => first.toLowerCase() + rest);
+}

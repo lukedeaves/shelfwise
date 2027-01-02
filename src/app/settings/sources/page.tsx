@@ -7,6 +7,9 @@ import { db } from "@/lib/db";
 import { isEditor } from "@/lib/auth";
 import { Card, Tag } from "@/components/ui";
 import { SyncNowButton } from "@/components/inbox/inbox-client";
+import { SteamDetailsFill } from "@/components/settings/steam-details-card";
+import { detailsJob, pendingDetails } from "@/lib/steam-details-job";
+import { ProviderTest } from "@/components/settings/provider-test";
 import { relativeDay } from "@/lib/utils";
 
 export const metadata = { title: "Online sources" };
@@ -36,9 +39,10 @@ export default async function SourcesPage() {
                     {p.name} <span className="font-normal text-fg-3">· {p.categoryKeys.map((k) => BUILTIN_KINDS[k].name).join(", ")}</span>
                   </p>
                   <p className="text-xs text-fg-3">
-                    {on ? (p.setting ? `Switched on (${p.setting} is set).` : "No key needed.") : `Off. Add ${p.setting} to .env and restart the app.`}
+                    {on ? (p.setting ? `Switched on (${p.setting} is set).` : "No key needed.") : p.id === "tmdb" ? "Off. Get a free key at themoviedb.org → Settings → API (the “API Key” or the “API Read Access Token”), add it to .env as TMDB_API_KEY, then restart Shelfwise." : `Off. Add ${p.setting} to .env and restart the app.`}
                   </p>
                   {p.attribution && on && <p className="mt-1 text-xs text-fg-3">{p.attribution}</p>}
+                  {on && editor && <ProviderTest id={p.id} />}
                 </div>
               </li>
             );
@@ -78,6 +82,7 @@ export default async function SourcesPage() {
                 </Link>
               </div>
             )}
+            {editor && <SteamDetailsFill initial={{ ...detailsJob(), pending: (await pendingDetails()).size }} />}
             <p className="text-xs text-fg-3">On the Pi, a daily timer runs the same sync (see the README). Syncing never deletes anything.</p>
           </div>
         ) : (

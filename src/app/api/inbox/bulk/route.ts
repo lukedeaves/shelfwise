@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireEditor } from "@/lib/auth";
 import { bad, handle, oneOf, readBody } from "@/lib/api";
 import { getInbox, resolveEntry, steamPackagingIndex } from "@/lib/inbox";
+import { queueDetails } from "@/lib/steam-details-job";
 
 const BATCH = 20;
 
@@ -36,5 +37,6 @@ export const POST = handle(async (req: NextRequest) => {
       failed.push({ key: e.key, title: e.title, error: err instanceof Error ? err.message : "Couldn't be saved" });
     }
   }
+  if (done) queueDetails(); // store details for the new Steam games, in the background
   return NextResponse.json({ done, failed, remaining: todo.length - done - failed.length });
 });

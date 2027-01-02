@@ -16,7 +16,7 @@ import { PLAY_STATUSES, coverRatio, placesFor, seenPhrase, statusLabel } from "@
 import { CategoryIcon } from "@/lib/icons";
 import { categoryStyle } from "@/lib/palette";
 import type { Attributes } from "@/lib/fields";
-import { cn, toDateInput } from "@/lib/utils";
+import { cn, inSentence, toDateInput } from "@/lib/utils";
 
 export interface ItemDraft {
   id?: string;
@@ -418,7 +418,7 @@ export function ItemForm({
             {mode === "new" && <Checkbox checked={addAnother} onChange={setAddAnother} label="Add another after this" />}
             <Button onClick={() => router.back()}>Cancel</Button>
             <Button type="submit" variant="primary" disabled={busy || !draft.title.trim()}>
-              {busy ? "Saving…" : mode === "new" ? `Add ${category.singular.toLowerCase()}` : "Save changes"}
+              {busy ? "Saving…" : mode === "new" ? `Add ${inSentence(category.singular)}` : "Save changes"}
             </Button>
           </div>
         </>

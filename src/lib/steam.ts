@@ -323,7 +323,7 @@ export async function matchSteamGame(appId: number, workId: string, editionId?: 
   });
   await prisma.steamGame.update({ where: { appId }, data: { status: "matched", copyId: copy.id } });
   await fulfilWishes(prisma, workId, copy);
-  // Progress is left as it is: owning a game on Steam doesn't say whether you're playing it
+  // Progress is left as it is: owning a game on Steam doesn't say whether you're playing it.
   return copy;
 }
 

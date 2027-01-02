@@ -12,6 +12,7 @@ import { Modal } from "home-design";
 import { Button, Card, Checkbox, ErrorText, FormField, IconButton, Input, Select, Textarea, buttonClass } from "@/components/ui";
 import { MoneyInput } from "@/components/forms/field-input";
 import { WorkPicker } from "@/components/forms/work-picker";
+import { SteamFillButton } from "@/components/item/steam-fill";
 import { CopyFields, copyPayload, emptyCopy, type CopyDraft } from "@/components/forms/copy-fields";
 import { Cover } from "@/components/covers/cover";
 import { PLAY_STATUSES, RELATION_TYPES, placesFor, statusLabel } from "@/lib/kinds";
@@ -94,6 +95,7 @@ export function ItemQuickControls({ work, category }: { work: WorkDetail; catego
           <Pencil /> Edit
         </Link>
       )}
+      {editor && work.editions.some((e) => e.copies.some((c) => c.externalSource === "steam")) && <SteamFillButton workId={work.id} />}
       {logOpen && <ActivityModal work={work} category={category} onClose={() => setLogOpen(false)} />}
     </div>
   );
